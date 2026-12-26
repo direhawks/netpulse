@@ -10,14 +10,14 @@ Measure each internet connection on its own schedule and display the latest resu
 2. In **Settings → Devices & services**, add NetPulse once per connection. Select the interface, confirm the provider and set a schedule. The default is 03:00 daily.
 3. Press **Run test** on each device. Each interface needs a working internet route. [Network setup, measurements and data usage](docs/integration.md).
 
-## Dashboard card preview
+## Dashboard card
 
-This preview is separate from the 1.1.0 integration package. Open [demo.html](frontend/demo.html) locally alongside [netpulse-card.js](frontend/netpulse-card.js) to try sample data.
+The integration registers the card automatically. After a HACS update, restart Home Assistant and refresh the browser. No manual resources or YAML are required. If you installed the preview manually, remove that old resource first.
 
-1. Copy the JavaScript file to `/config/www/netpulse-card.js`. In **Settings → Dashboards → Resources**, add `/local/netpulse-card.js` as a JavaScript module and refresh the browser.
-2. Add **NetPulse** to a dashboard. In **Connections**, choose the **Speed** sensor per link. Optionally select a separate WAN status sensor for Active, Standby or Offline. Otherwise the label reports test status.
+1. Edit a dashboard and select **Add card → NetPulse**.
+2. In **Connections**, choose the **Speed** sensor per link. Optionally select a separate WAN status sensor for Active, Standby or Offline. Otherwise the label reports test status.
 3. Choose a theme, adjust typography and spacing, then save. **Original kompakt** is the default. Tap a connection for sensor details. Instrument and Spektrum use the configured download scale.
 
 ## Dansk
 
-Vælg **Hastighed** for hver forbindelse og eventuelt en statussensor. Vælg **Original kompakt** for at vise navn og status på samme linje. Under **Visning** kan du slå ping, tidspunkt, jitter og pakketab til eller fra. Kortet viser den seneste vellykkede måling. Et advarselstegn viser, at seneste forsøg fejlede eller blev sprunget over.
+Opdater via HACS, genstart Home Assistant og genindlæs siden. Vælg **Rediger dashboard → Tilføj kort → NetPulse**. Vælg **Hastighed** for hver forbindelse og eventuelt en statussensor. Vælg **Original kompakt** for at vise navn og status på samme linje. Under **Visning** kan du slå ping, tidspunkt, jitter og pakketab til eller fra. Kortet viser den seneste vellykkede måling. Et advarselstegn viser, at seneste forsøg fejlede eller blev sprunget over.

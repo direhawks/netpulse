@@ -1,8 +1,6 @@
-## NetPulse 1.1.0
+## NetPulse 1.2.0
 
-- Warm all four HTTPS connections. Use independent adaptive transfers instead of synchronized 1 MB rounds. The configured data cap still applies per direction.
-- Send interface-bound ICMP echo requests in a worker. Retry with raw ICMP on local socket errors. No extra privileges requested.
-- Show probe method, reply count or OS errors in sensor attributes. A local permission error remains distinct from 100% loss.
-- Existing devices, entity IDs and schedules are retained. Run a fresh test after updating.
-
-Throughput depends on the full path to Cloudflare. No correction factor is applied.
+- NetPulse now includes a dashboard card with ten themes, including Original and Original kompakt.
+- The integration loads the card automatically. Update through HACS, restart Home Assistant and refresh your dashboard. No separate frontend installation or resource is required.
+- Add the NetPulse card from the dashboard picker. Choose one or two Speed sensors and optional WAN status sensors. Edit appearance, precision, time and quality fields visually.
+- Existing schedules, entities and HomePulse cards are unchanged.

@@ -23,8 +23,9 @@
     Object.keys(h?.states || {}).filter(
       (k) =>
         k.startsWith("sensor.") &&
-        ("last_success" in (h.states[k].attributes || {}) ||
-          /_speed$|_hastighed$/.test(k)),
+        (h.states[k].attributes?.netpulse_speed ||
+          ("last_success" in (h.states[k].attributes || {}) &&
+            "download" in h.states[k].attributes)),
     );
   const stub = (h) => ({
     type: "custom:netpulse-card",

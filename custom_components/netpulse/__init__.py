@@ -3,8 +3,11 @@
 import asyncio
 import logging
 from datetime import time
+from pathlib import Path
 
 import aiohttp
+from homeassistant.components import frontend
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import callback
 from homeassistant.helpers.event import (
     async_track_state_change_event,
@@ -12,6 +15,7 @@ from homeassistant.helpers.event import (
 )
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
 from .engine import WrongProvider, measure
@@ -19,6 +23,18 @@ from .engine import WrongProvider, measure
 DOMAIN = "netpulse"
 PLATFORMS = ["sensor", "button"]
 _LOGGER = logging.getLogger(__name__)
+
+
+async def async_setup(hass, config):
+    """Serve the bundled dashboard module once per HA process."""
+    version = (await async_get_integration(hass, DOMAIN)).version
+    url = f"/netpulse/netpulse-card-{version}.js"
+    path = Path(__file__).with_name("netpulse-card.js")
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(url, str(path), False)]
+    )
+    frontend.add_extra_js_url(hass, url)
+    return True
 
 
 def slots(cfg):
