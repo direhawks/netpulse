@@ -51,6 +51,9 @@ jobs:
           tag=v$(jq -er .version custom_components/netpulse/manifest.json)
           git archive --format=zip -o netpulse.zip HEAD:custom_components/netpulse
           unzip -p netpulse.zip netpulse-card.js | cmp - custom_components/netpulse/netpulse-card.js
+          for image in brand/icon.png brand/icon@2x.png; do
+            unzip -p netpulse.zip "$image" | cmp - "custom_components/netpulse/$image"
+          done
           if ! gh release view "$tag" >/dev/null 2>&1; then
             gh release create "$tag" netpulse.zip --target "$GITHUB_SHA" --title "NetPulse $tag" --notes-file CHANGELOG.md
           fi

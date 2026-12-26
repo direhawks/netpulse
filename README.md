@@ -1,3 +1,5 @@
+![NetPulse](custom_components/netpulse/brand/icon.png)
+
 # NetPulse
 
 Measure each internet connection on its own schedule and display the latest results in Home Assistant. The standalone dashboard card supports one or two links, ten themes and a visual editor. HomePulse is optional.

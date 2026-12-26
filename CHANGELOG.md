@@ -1,5 +1,6 @@
 ## NetPulse 1.3.0
 
+- New NetPulse icon in standard and high resolution, bundled for Home Assistant 2026.3 and newer.
 - Choose Quick, Normal or Precise and 4, 8, 12 or 16 parallel streams per connection.
 - Adapt transfer sizes to measured speed or select fixed blocks. Uploads reuse a 256 KiB buffer.
 - Choose Cloudflare or supply an authorized HTTPS LibreSpeed PHP backend.
