@@ -1,0 +1,83 @@
+from datetime import datetime
+
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
+from homeassistant.util import dt as dt_util
+
+from . import speeds
+from .entity import NetEntity
+
+UNITS = {
+    "download": "Mbit/s",
+    "upload": "Mbit/s",
+    "ping": "ms",
+    "jitter": "ms",
+    "loss": "%",
+}
+KEYS = [*UNITS, "summary", "details", "last_test", "status", "provider"]
+
+
+async def async_setup_entry(hass, entry, async_add_entities):
+    async_add_entities([Reading(entry.runtime_data, k) for k in KEYS])
+
+
+class Reading(NetEntity, SensorEntity):
+    _attr_icon = "mdi:speedometer"
+
+    def __init__(self, runner, key):
+        super().__init__(runner, key)
+        self.key = key
+        if key in UNITS:
+            self._attr_native_unit_of_measurement = UNITS[key]
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        if key == "last_test":
+            self._attr_device_class = SensorDeviceClass.TIMESTAMP
+        if key == "status":
+            self._attr_device_class = SensorDeviceClass.ENUM
+            self._attr_options = [
+                "idle",
+                "queued",
+                "testing",
+                "ok",
+                "failed",
+                "skipped",
+            ]
+
+    @property
+    def native_value(self):
+        data = self.coordinator.data
+        result = data.get("result")
+        if self.key == "status":
+            return data["status"]
+        if not result:
+            return None
+        when = datetime.fromisoformat(data["when"])
+        if self.key == "last_test":
+            return when
+        if self.key == "summary":
+            return speeds(result)
+        if self.key == "details":
+            ping = result["ping"]
+            latency = f"{ping:.0f} ms" if ping is not None else "— ms"
+            mark = "⚠ " if data["status"] in ("failed", "skipped") else ""
+            return f"{mark}{latency} · {dt_util.as_local(when):%d/%m %H:%M}"
+        return result.get(self.key)
+
+    @property
+    def extra_state_attributes(self):
+        d = self.coordinator.data
+        if self.key == "summary":
+            return {
+                **d.get("result", {}),
+                "last_success": d.get("when"),
+                "status": d["status"],
+            }
+        if self.key == "status":
+            return {
+                "last_attempt": d.get("attempt"),
+                "interface": self.coordinator.cfg["interface"],
+            }
+        return None

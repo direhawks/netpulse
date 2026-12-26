@@ -1,0 +1,13 @@
+{
+  "type":"custom:homepulse-card",
+  "groups":[{
+    "title":"Internet","show_title":false,"layout":"duo","columns":2,
+    "duo_shared":true,"duo_divider":true,"duo_gap":0,
+    "show_secondary":true,"show_secondary2":true,
+    "style":{"icon_size":40,"name_size":14,"secondary_size":12,"min_height":96},
+    "items":[
+      {"kind":"button","name":"Fiber","icon":"mdi:router-network","entity":"sensor.fiber_status","secondary_entity":"sensor.fiber_speed","secondary2_entity":"sensor.fiber_test_details"},
+      {"kind":"button","name":"Satellite","icon":"mdi:satellite-variant","entity":"sensor.satellite_status","secondary_entity":"sensor.satellite_speed","secondary2_entity":"sensor.satellite_test_details"}
+    ]
+  }]
+}
