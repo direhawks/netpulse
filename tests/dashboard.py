@@ -34,3 +34,12 @@ for item in group["items"]:
     assert item["secondary_entity"].endswith("_speed")
     assert item["secondary2_entity"].endswith("_test_details")
     assert item["entity"] != item["secondary_entity"]
+
+module = (root / "netpulse-card.js").read_text()
+assert 'customElements.define("netpulse-card"' in module
+assert 'customElements.define("netpulse-editor"' in module
+assert "window.customCards.push" in module
+assert (
+    "../custom_components/netpulse/netpulse-card.js"
+    in Path("frontend/demo.html").read_text()
+)

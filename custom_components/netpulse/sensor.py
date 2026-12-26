@@ -80,6 +80,7 @@ class Reading(NetEntity, SensorEntity):
         if self.key == "summary":
             return {
                 **d.get("result", {}),
+                "netpulse_speed": True,
                 "last_success": d.get("when"),
                 "status": d["status"],
             }

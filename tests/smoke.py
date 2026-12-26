@@ -1,9 +1,12 @@
 import asyncio
+import json
 import os
 import tempfile
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 from homeassistant import config_entries, loader, setup
+from homeassistant.components import frontend
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import (
     area_registry,
@@ -18,6 +21,7 @@ async def main():
     with tempfile.TemporaryDirectory() as tmp:
         os.symlink(os.path.abspath("custom_components"), tmp + "/custom_components")
         hass = HomeAssistant(tmp)
+        hass.config.skip_pip = True
         loader.async_setup(hass)
         hass.config_entries = config_entries.ConfigEntries(hass, {})
         await hass.config_entries.async_initialize()
@@ -34,6 +38,10 @@ async def main():
             )
         )
         await setup.async_setup_component(hass, "homeassistant", {})
+        hass.config.components.add("frontend")
+        hass.http = AsyncMock()
+        manager = frontend.UrlManager(lambda *_: None, [])
+        hass.data[frontend.DATA_EXTRA_MODULE_URL] = manager
         flow = hass.config_entries.flow
         step = await flow.async_init("netpulse", context={"source": "user"})
         interface = "eth0"
@@ -63,6 +71,18 @@ async def main():
         await hass.async_block_till_done()
         assert e.options["hours"] == "6"
         assert e.runtime_data.data["result"]["download"] == 500
+        hass.http.async_register_static_paths.assert_awaited_once()
+        (route,) = hass.http.async_register_static_paths.await_args.args[0]
+        version = json.loads(
+            Path("custom_components/netpulse/manifest.json").read_text()
+        )["version"]
+        assert (
+            manager.urls
+            == {f"/netpulse/netpulse-card-{version}.js"}
+            == {route.url_path}
+        )
+        assert "netpulse-card" in Path(route.path).read_text()
+        assert hass.states.get("sensor.fiber_speed").attributes["netpulse_speed"]
         await hass.config_entries.async_remove(e.entry_id)
         await hass.async_stop()
 
