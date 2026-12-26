@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="da">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>NetPulse · Temavælger</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0 auto;
+      background: #10151d;
+      color: #eef3f8;
+      font: 14px system-ui;
+      max-width: 1180px;
+      padding: 24px;
+      color-scheme: dark;
+    }
+    header,
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-size: 23px;
+      margin: 0;
+      letter-spacing: -0.7px;
+    }
+    h1 span {
+      color: #55d5bc;
+    }
+    small,
+    p {
+      color: #a6b5c6;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    aside {
+      background: #19212b;
+      border: 1px solid #ffffff15;
+      border-radius: 16px;
+      padding: 8px 14px;
+    }
+    #preview {
+      background:
+        radial-gradient(ellipse at 70% 100%, #738296, transparent 65%),
+        linear-gradient(140deg, #484c56, #292f3e);
+      border-radius: 16px;
+      min-height: 174px;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      margin-top: 12px;
+    }
+    #preview netpulse-card {
+      width: min(100%, 480px);
+    }
+    button,
+    select {
+      background: #222d3a;
+      color: inherit;
+      padding: 9px 13px;
+      border: 1px solid #ffffff21;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    #save {
+      background: #72e3cc;
+      color: #102624;
+      font-weight: 650;
+    }
+    h2 {
+      font-size: 16px;
+      margin: 20px 0 12px;
+    }
+    #gallery {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    article {
+      display: grid;
+      align-content: center;
+      gap: 9px;
+      background: #1a222e;
+      padding: 11px;
+      border: 1px solid #ffffff14;
+      border-radius: 13px;
+      cursor: pointer;
+      min-width: 0;
+    }
+    article[aria-current="true"],
+    article:hover {
+      border-color: #72e3cc;
+    }
+    article > div {
+      color: #b4c6d6;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    article netpulse-card {
+      pointer-events: none;
+    }
+    section {
+      min-width: 0;
+    }
+    dialog {
+      background: #19212b;
+      color: white;
+      border: 1px solid #526276;
+      border-radius: 12px;
+      width: min(94%, 560px);
+    }
+    textarea {
+      width: 100%;
+      height: 280px;
+      background: #10151d;
+      color: #cbf5ea;
+      padding: 12px;
+    }
+    dialog::backdrop {
+      background: #0009;
+    }
+    @media (max-width: 1080px) {
+      #gallery {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 760px) {
+      main {
+        display: flex;
+        flex-direction: column;
+      }
+      aside,
+      section {
+        width: 100%;
+      }
+      body {
+        padding: 12px;
+      }
+      #preview {
+        padding: 8px;
+        min-height: 120px;
+      }
+      aside {
+        order: 2;
+      }
+      section {
+        display: contents;
+      }
+      nav,
+      #preview {
+        order: 1;
+      }
+      h2,
+      #gallery,
+      p {
+        order: 3;
+      }
+    }
+  </style>
+  <header>
+    <h1><span>∿</span> NetPulse <small> / Dashboard</small></h1>
+    <button id="save">Vis YAML</button>
+  </header>
+  <main>
+    <aside><netpulse-editor></netpulse-editor></aside>
+    <section>
+      <nav>
+        <strong id="current"></strong
+        ><select id="mode">
+          <option>Fiber aktiv</option>
+          <option>Starlink aktiv</option>
+          <option>Starlink offline</option>
+        </select>
+      </nav>
+      <div id="preview"><netpulse-card></netpulse-card></div>
+      <p>
+        Eksempeldata · Skift tema eller vælg en forbindelse i menuen. Klik på
+        kortet for måledetaljer.
+      </p>
+      <h2>Alle temaer</h2>
+      <div id="gallery"></div>
+    </section>
+  </main>
+  <dialog>
+    <nav>
+      <strong id="heading"></strong
+      ><button onclick="this.closest('dialog').close()">Luk</button>
+    </nav>
+    <pre></pre>
+    <textarea readonly></textarea>
+  </dialog>
+  <script src="netpulse-card.js"></script>
+  <script>
+    const $ = (q) => document.querySelector(q),
+      editor = $("netpulse-editor"),
+      preview = $("#preview netpulse-card"),
+      names = window.netpulseThemeNames;
+    let config = {
+      type: "custom:netpulse-card",
+      theme: 1,
+      connections: [
+        {
+          entity: "sensor.fiber_speed",
+          status: "sensor.fiber_status",
+          name: "Fiber",
+          icon: "fiber",
+        },
+        {
+          entity: "sensor.starlink_speed",
+          status: "sensor.starlink_status",
+          name: "Starlink",
+          icon: "satellite",
+          max: 250,
+        },
+      ],
+    };
+    const base = structuredClone(config),
+      h = {
+        states: {},
+        language: "da",
+        config: { time_zone: "Europe/Copenhagen" },
+      };
+    function data() {
+      const mode = $("#mode").selectedIndex;
+      base.connections.forEach(({ entity, status, name }, i) => {
+        h.states[entity] = {
+          state: "OK",
+          attributes: {
+            friendly_name: name + " Speed",
+            download: i ? 152.64 : 940.25,
+            upload: i ? 29.12 : 922.18,
+            ping: i ? 38 : 4,
+            jitter: i ? 5 : 1,
+            loss: 0,
+            status: "ok",
+            last_success: "2026-12-26T02:05:00Z",
+          },
+        };
+        h.states[status] = {
+          state: i
+            ? ["Standby", "Aktiv", "Offline"][mode]
+            : mode === 1
+              ? "Offline"
+              : "Aktiv",
+        };
+      });
+    }
+    function draw() {
+      preview.setConfig(config);
+      preview.hass = h;
+      $("#current").textContent = names[config.theme];
+      document.querySelectorAll("article").forEach((el, i) => {
+        el.setAttribute("aria-current", i === config.theme);
+        const card = el.lastChild;
+        card.setConfig({ ...config, theme: i });
+        card.hass = h;
+      });
+    }
+    names.forEach((name, i) => {
+      const el = document.createElement("article");
+      el.innerHTML =
+        "<div>" + name + "</div><netpulse-card inert></netpulse-card>";
+      el.tabIndex = 0;
+      el.role = "button";
+      el.onclick = () => {
+        config.theme = i;
+        editor.setConfig(config);
+        draw();
+      };
+      el.onkeydown = (e) => {
+        if (e.key === "Enter") el.click();
+      };
+      $("#gallery").append(el);
+    });
+    data();
+    editor.hass = h;
+    editor.setConfig(config);
+    draw();
+    editor.addEventListener("config-changed", (e) => {
+      config = e.detail.config;
+      draw();
+    });
+    $("#mode").onchange = () => {
+      data();
+      draw();
+    };
+    function popup(title, body, yaml = false) {
+      $("#heading").textContent = title;
+      $("pre").textContent = yaml ? "" : body;
+      $("textarea").hidden = !yaml;
+      $("textarea").value = body;
+      $("dialog").showModal();
+      if (yaml) $("textarea").select();
+    }
+    $("#save").onclick = () =>
+      popup(
+        "NetPulse · YAML",
+        Object.entries(config)
+          .filter(([k]) => k !== "connections")
+          .map(([k, v]) => k + ": " + JSON.stringify(v))
+          .join("\n") +
+          "\nconnections:\n" +
+          config.connections
+            .map(
+              (x) =>
+                "  - " +
+                Object.entries(x)
+                  .map(([k, v]) => k + ": " + JSON.stringify(v))
+                  .join("\n    "),
+            )
+            .join("\n"),
+        true,
+      );
+    preview.addEventListener("hass-more-info", (e) => {
+      const a = h.states[e.detail.entityId]?.attributes;
+      if (a)
+        popup(
+          a.friendly_name,
+          `Download   ${a.download} Mbit/s\nUpload     ${a.upload} Mbit/s\nPing       ${a.ping} ms\nJitter     ${a.jitter} ms\nPakketab   ${a.loss}%`,
+        );
+    });
+  </script>
+</html>
