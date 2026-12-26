@@ -75,11 +75,12 @@ class Profiles(IsolatedAsyncioTestCase):
             app.router.add_route("*", "/" + key, handler)
         async with TestServer(app) as srv:
             base = str(srv.make_url("/")).rstrip("/")
-            for libre in (False, True):
+            for libre, profile in ((False, "normal"), (True, "quick"), (False, "precise")):
                 cfg = {
                     "interface": "eth0",
                     "asn": 123,
                     "limit": 5,
+                    "profile": profile,
                     "ping_host": "1.1.1.1",
                 }
                 if libre:
@@ -108,5 +109,23 @@ class Profiles(IsolatedAsyncioTestCase):
                 self.assertEqual(
                     result["data_used"], round(sum(totals.values()) / 1000000, 3)
                 )
-                self.assertEqual(result["profile"], "quick" if libre else "normal")
+                self.assertEqual(result["profile"], profile)
                 self.assertGreater(result["duration"], 0)
+
+    async def test_identity_fallback_and_quota(self):
+        from unittest.mock import MagicMock
+
+        for status in (200, 503, 429):
+            client = MagicMock()
+            primary, fallback = MagicMock(), MagicMock()
+            primary.status = status
+            primary.text = AsyncMock(return_value="AS123 Example\n")
+            fallback.status = 200
+            fallback.json = AsyncMock(return_value={"org": "AS123 Example"})
+            client.get.return_value.__aenter__.side_effect = [primary, fallback]
+            if status == 429:
+                with self.assertRaises(aiohttp.ClientResponseError):
+                    await engine.provider(client)
+            else:
+                self.assertEqual(await engine.provider(client), (123, "Example"))
+            self.assertEqual(client.get.call_count, 2 if status == 503 else 1)

@@ -135,6 +135,9 @@
           "skipped": "Sprunget over"
         }
       },
+      "last_error": {
+        "name": "Seneste fejl"
+      },
       "provider": {
         "name": "Udbyder"
       },

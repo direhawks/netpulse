@@ -135,6 +135,9 @@
           "skipped": "Skipped"
         }
       },
+      "last_error": {
+        "name": "Last error"
+      },
       "provider": {
         "name": "Provider"
       },

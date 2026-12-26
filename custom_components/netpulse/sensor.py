@@ -19,7 +19,7 @@ UNITS = {
     "duration": "s",
     "data_used": "MB",
 }
-KEYS = [*UNITS, "summary", "details", "last_test", "status", "provider"]
+KEYS = [*UNITS, "summary", "details", "last_test", "status", "provider", "last_error"]
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -32,6 +32,8 @@ class Reading(NetEntity, SensorEntity):
     def __init__(self, runner, key):
         super().__init__(runner, key)
         self.key = key
+        if key == "last_error":
+            self._attr_icon = "mdi:alert-circle-outline"
         if key in UNITS:
             self._attr_native_unit_of_measurement = UNITS[key]
             self._attr_state_class = SensorStateClass.MEASUREMENT
@@ -54,6 +56,9 @@ class Reading(NetEntity, SensorEntity):
         result = data.get("result")
         if self.key == "status":
             return data["status"]
+        if self.key == "last_error":
+            error = data.get("last_error")
+            return f"{error['stage']} · {error['reason']}" if error else None
         if not result:
             return None
         when = datetime.fromisoformat(data["when"])
@@ -71,6 +76,13 @@ class Reading(NetEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         d = self.coordinator.data
+        if self.key in ("last_error", "details", "status"):
+            error = d.get("last_error", {})
+            if self.key == "last_error":
+                return {**error, "test_status": d["status"]}
+            current = error if d["status"] == "failed" else {}
+            if self.key == "details":
+                return {**current, "skip_reason": d.get("skip_reason")}
         if self.key in ("duration", "data_used"):
             return {
                 k: v
@@ -96,6 +108,8 @@ class Reading(NetEntity, SensorEntity):
         if self.key == "status":
             return {
                 **meta,
+                **current,
+                "skip_reason": d.get("skip_reason"),
                 "last_attempt": d.get("attempt"),
                 "interface": self.coordinator.cfg["interface"],
             }

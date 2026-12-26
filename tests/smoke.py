@@ -50,7 +50,7 @@ async def main():
         )
         await hass.async_block_till_done()
         e = step["result"]
-        assert len([s for s in hass.states.async_entity_ids() if "fiber" in s]) == 13
+        assert len([s for s in hass.states.async_entity_ids() if "fiber" in s]) == 14
         with patch(
             "custom_components.netpulse.measure",
             AsyncMock(

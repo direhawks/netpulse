@@ -52,18 +52,31 @@ def session(interface, streams=4):
 
 
 async def provider(client):
-    async with client.get(
-        INFO, allow_redirects=False, timeout=aiohttp.ClientTimeout(total=9)
-    ) as resp:
-        info = await resp.json(content_type=None)
-        match = (
-            re.fullmatch(r"AS(\d+) (.+)", str(info.get("org", "")))
-            if isinstance(info, dict)
-            else None
-        )
-        if resp.status != 200 or not match:
-            raise ValueError("Invalid network identity")
-        return int(match[1]), match[2]
+    """Use the compact endpoint first. Never retry quota or auth errors."""
+    for url in ("https://ipinfo.io/org", INFO):
+        try:
+            async with client.get(
+                url, allow_redirects=False, timeout=aiohttp.ClientTimeout(total=9)
+            ) as resp:
+                if resp.status != 200:
+                    raise aiohttp.ClientResponseError(
+                        resp.request_info, resp.history, status=resp.status
+                    )
+                if url == INFO:
+                    info = await resp.json(content_type=None)
+                    value = info.get("org") if isinstance(info, dict) else None
+                else:
+                    value = await resp.text()
+                match = re.fullmatch(r"AS(\d+) +(.+)", str(value).strip())
+                if not match:
+                    raise ValueError("Invalid network identity")
+                return int(match[1]), match[2]
+        except aiohttp.ClientResponseError as exc:
+            if url == INFO or (exc.status < 500 and exc.status != 404):
+                raise
+        except (OSError, aiohttp.ClientError, ValueError):
+            if url == INFO:
+                raise
 
 
 async def detect(interface):
@@ -71,8 +84,10 @@ async def detect(interface):
         return await provider(client)
 
 
-async def verify(client, expected):
+async def verify(client, expected, diagnostic=None):
     asn, org = await provider(client)
+    if diagnostic is not None:
+        diagnostic.update(detected_asn=asn, detected_provider=org[:150])
     if asn != expected:
         raise WrongProvider
     return org
@@ -119,7 +134,11 @@ async def transfer(client, upload, size, server=None):
     async with client.request(
         "POST" if upload else "GET", url, allow_redirects=False, **kw
     ) as resp:
-        if not 200 <= resp.status < 300 or (upload and sent != size):
+        if not 200 <= resp.status < 300:
+            raise aiohttp.ClientResponseError(
+                resp.request_info, resp.history, status=resp.status
+            )
+        if upload and sent != size:
             raise ValueError("Incomplete transfer")
         count = 0
         async for part in resp.content.iter_chunked(len(BLOCK)):
@@ -265,7 +284,10 @@ async def probes(interface, host):
     }
 
 
-async def measure(cfg, guard):
+async def measure(cfg, guard, diagnostic=None):
+    if diagnostic is None:
+        diagnostic = {}
+    diagnostic["stage"] = "guard"
     started = monotonic()
     interface = cfg["interface"]
     profile = cfg.get("profile", "normal")
@@ -274,7 +296,9 @@ async def measure(cfg, guard):
     server = cfg["server"] if cfg.get("backend") == "librespeed" else None
     guard()
     async with asyncio.timeout(165), session(interface, streams) as client:
-        org = await verify(client, cfg["asn"])
+        diagnostic["stage"] = "provider"
+        org = await verify(client, cfg["asn"], diagnostic)
+        diagnostic["stage"] = "ping"
         result = await probes(interface, cfg["ping_host"])
         warm = 0
         for key in ("download", "upload"):
@@ -285,11 +309,13 @@ async def measure(cfg, guard):
             if server and not upload:
                 size = MIB
                 count = min(streams, max(1, cfg["limit"] // 8))
+            diagnostic["stage"] = key + "_warmup"
             await parallel(
                 *(transfer(client, upload, size, server) for _ in range(count))
             )
             warm += size * count
             guard()
+            diagnostic["stage"] = key
             result[key] = await throughput(
                 client,
                 upload,
@@ -302,7 +328,8 @@ async def measure(cfg, guard):
                 guard=guard,
             )
         guard()
-        await verify(client, cfg["asn"])
+        diagnostic["stage"] = "provider_recheck"
+        await verify(client, cfg["asn"], diagnostic)
         guard()
         return dict(
             result,

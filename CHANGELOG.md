@@ -1,3 +1,9 @@
+## NetPulse 1.3.1
+
+- Show the last failure and current test diagnostics per connection, even with logging disabled. Preserve successful readings.
+- Use IPinfo /org with a bounded JSON fallback on the same interface. Keep both ASN checks.
+- Cover all three measurement profiles and failure recovery in regression tests.
+
 ## NetPulse 1.3.0
 
 - New NetPulse icon in standard and high resolution, bundled for Home Assistant 2026.3 and newer.
