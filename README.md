@@ -4,7 +4,7 @@ Scheduled, interface-bound internet measurements for Home Assistant on Linux. Ea
 
 ## Install
 
-In HACS add https://github.com/direhawks/NetPulse as a custom repository of type Integration. Download NetPulse and restart Home Assistant (2025.12 or later). Alternatively extract the release asset netpulse.zip directly into config/custom_components/netpulse/ and restart.
+In HACS add https://github.com/direhawks/netpulse as a custom repository of type Integration. Download NetPulse and restart Home Assistant (2025.12 or later). Alternatively extract the release asset netpulse.zip directly into config/custom_components/netpulse/ and restart.
 
 1. Open Settings → Devices & services → Add integration → NetPulse. Add one entry for each connection.
 2. Choose a unique name and an interface visible to Home Assistant Core. Use ASN 0 to detect and confirm the provider on this path. Check its name before accepting. A known ASN can be entered offline.
