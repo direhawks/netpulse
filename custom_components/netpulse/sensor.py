@@ -69,6 +69,14 @@ class Reading(NetEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         d = self.coordinator.data
+        if self.key in ("ping", "jitter", "loss", "status"):
+            meta = {
+                k: v
+                for k, v in (d.get("result") or {}).items()
+                if k.startswith("probe_")
+            }
+            if self.key != "status":
+                return meta
         if self.key == "summary":
             return {
                 **d.get("result", {}),
@@ -77,6 +85,7 @@ class Reading(NetEntity, SensorEntity):
             }
         if self.key == "status":
             return {
+                **meta,
                 "last_attempt": d.get("attempt"),
                 "interface": self.coordinator.cfg["interface"],
             }

@@ -7,6 +7,7 @@ import re
 import socket
 import statistics
 import struct
+import time
 from contextlib import closing
 from time import monotonic
 
@@ -94,52 +95,81 @@ async def transfer(client, upload, size):
             raise ValueError("Incomplete download")
 
 
+async def parallel(*jobs):
+    tasks = [asyncio.create_task(job) for job in jobs]
+    try:
+        return await asyncio.gather(*tasks)
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
 async def throughput(client, upload, mb):
-    # Four concurrent streams. Each round is at most 4 MB, including uploads.
-    limit = mb * 1000000
-    total = 0
+    # Independent streams with a fixed combined budget. Adapt to slow uplinks.
+    remaining = mb * 1000000
     start = monotonic()
-    while total < limit and monotonic() - start < 7:
-        size = min(1000000, (limit - total) // 4)
-        tasks = [asyncio.create_task(transfer(client, upload, size)) for _ in range(4)]
-        try:
-            await asyncio.gather(*tasks)
-        finally:
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-        total += 4 * size
+
+    async def stream():
+        nonlocal remaining
+        total = 0
+        size = min(2000000, mb * 250000)
+        while remaining and monotonic() - start < 7:
+            n = min(size, remaining)
+            remaining -= n
+            before = monotonic()
+            await transfer(client, upload, n)
+            total += n
+            size = max(
+                125000, min(8000000, int(n * 0.6 / max(monotonic() - before, 0.001)))
+            )
+        return total
+
+    total = sum(await parallel(*(stream() for _ in range(4))))
     elapsed = monotonic() - start
     if not total or elapsed <= 0:
         raise ValueError("No data")
     return round(total * 8 / elapsed / 1000000, 2)
 
 
-async def probes(interface, host):
-    """Linux ping socket. The kernel supplies the checksum and identifier."""
-    loop = asyncio.get_running_loop()
+def request(seq, token):
+    packet = struct.pack("!BBHHH", 8, 0, 0, 0, seq) + token
+    value = sum(n for (n,) in struct.iter_unpack("!H", packet))
+    while value >> 16:
+        value = (value & 65535) + (value >> 16)
+    return packet[:2] + struct.pack("!H", 65535 - value) + packet[4:]
+
+
+def sample(interface, host, kind):
+    """Run in a worker. Linux datagrams omit the IPv4 header, raw replies include it."""
     times = []
     with closing(
-        bound_socket(
-            interface, (socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_ICMP)
-        )
+        bound_socket(interface, (socket.AF_INET, kind, socket.IPPROTO_ICMP))
     ) as sock:
-        await loop.sock_connect(sock, (host, 0))
         token = os.urandom(12)
         for seq in range(10):
-            packet = struct.pack("!BBHHH", 8, 0, 0, 0, seq) + token
+            packet = request(seq, token)
+            sock.settimeout(1)
             start = monotonic()
-            await loop.sock_sendall(sock, packet)
-            try:
-                async with asyncio.timeout(1):
-                    while True:
-                        reply = await loop.sock_recv(sock, 128)
-                        if reply[:2] == b"\x00\x00" and reply[6:] == packet[6:]:
-                            times.append((monotonic() - start) * 1000)
-                            break
-            except TimeoutError:
-                continue
-            await asyncio.sleep(0.1)
+            sock.sendto(packet, (host, 0))
+            while (left := 1 - (monotonic() - start)) > 0:
+                sock.settimeout(left)
+                try:
+                    reply, addr = sock.recvfrom(1024)
+                except TimeoutError:
+                    break
+                if addr[0] != host or not reply:
+                    continue
+                if kind == socket.SOCK_RAW:
+                    reply = reply[(reply[0] & 15) * 4 :]
+                if reply[:2] == b"\x00\x00" and reply[6:] == packet[6:]:
+                    times.append((monotonic() - start) * 1000)
+                    break
+            time.sleep(0.1)
+    return times
+
+
+def statistics_for(times):
     return {
         "ping": round(statistics.median(times), 2) if times else None,
         "jitter": round(
@@ -151,18 +181,40 @@ async def probes(interface, host):
     }
 
 
+async def probes(interface, host):
+    errors = []
+    for kind, method in (
+        (socket.SOCK_DGRAM, "icmp_dgram"),
+        (socket.SOCK_RAW, "icmp_raw"),
+    ):
+        try:
+            times = await asyncio.to_thread(sample, interface, host, kind)
+        except OSError as err:
+            errors.append(f"{method}: {err}")
+            continue
+        return dict(
+            statistics_for(times), probe_method=method, probe_replies=len(times)
+        )
+    return {
+        "ping": None,
+        "jitter": None,
+        "loss": None,
+        "probe_method": "unavailable",
+        "probe_error": " / ".join(errors),
+    }
+
+
 async def measure(cfg, guard):
     interface = cfg["interface"]
     guard()
     async with asyncio.timeout(110), session(interface) as client:
         org = await verify(client, cfg["asn"])
-        try:
-            result = await probes(interface, cfg["ping_host"])
-        except OSError:
-            result = {"ping": None, "jitter": None, "loss": None}
+        result = await probes(interface, cfg["ping_host"])
         for key in ("download", "upload"):
             guard()
-            await transfer(client, key == "upload", 100000)
+            await parallel(
+                *(transfer(client, key == "upload", 25000) for _ in range(4))
+            )
             result[key] = await throughput(client, key == "upload", cfg["limit"])
         guard()
         await verify(client, cfg["asn"])
