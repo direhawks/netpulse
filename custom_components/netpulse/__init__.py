@@ -1,0 +1,160 @@
+"""NetPulse connection lifecycle."""
+
+import asyncio
+import logging
+from datetime import time
+
+import aiohttp
+from homeassistant.core import callback
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_time_change,
+)
+from homeassistant.helpers.storage import Store
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
+
+from .engine import WrongProvider, measure
+
+DOMAIN = "netpulse"
+PLATFORMS = ["sensor", "button"]
+_LOGGER = logging.getLogger(__name__)
+
+
+def slots(cfg):
+    start = time.fromisoformat(cfg["start"])
+    return (
+        [(start.hour + i) % 24 for i in range(0, 24, int(cfg["hours"]))],
+        start.minute,
+        start.second,
+    )
+
+
+def identity(cfg):
+    return [
+        cfg.get(k) for k in ("interface", "asn", "guard", "required_state", "ping_host")
+    ]
+
+
+class Runner(DataUpdateCoordinator):
+    def __init__(self, hass, entry):
+        super().__init__(hass, _LOGGER, name=DOMAIN, config_entry=entry)
+        self.cfg = entry.options
+        self.store = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
+        self.lock = hass.data.setdefault(DOMAIN, asyncio.Lock())
+        self.task = None
+        self.closed = False
+        self.changed = False
+
+    async def start(self):
+        saved = await self.store.async_load() or {}
+        if saved.get("identity") != identity(self.cfg):
+            saved = {"identity": identity(self.cfg), "status": "idle"}
+            await self.store.async_save(saved)
+        self.async_set_updated_data(saved)
+        if self.cfg["enabled"]:
+            hours, minute, second = slots(self.cfg)
+            self.config_entry.async_on_unload(
+                async_track_time_change(
+                    self.hass, self.schedule, hour=hours, minute=minute, second=second
+                )
+            )
+
+    async def schedule(self, now):
+        stamp = now.strftime("%Y-%m-%d %H:%M")
+        if self.data.get("slot") != stamp:
+            await self.run(stamp)
+
+    def guard(self):
+        if self.changed or (
+            self.cfg.get("guard")
+            and not self.hass.states.is_state(
+                self.cfg["guard"], self.cfg["required_state"]
+            )
+        ):
+            raise WrongProvider
+
+    @callback
+    def track(self, event):
+        state = event.data.get("new_state")
+        if not state or state.state != self.cfg["required_state"]:
+            self.changed = True
+
+    async def run(self, stamp=None):
+        if self.task or self.closed:
+            return
+        self.task = self.config_entry.async_create_task(
+            self.hass, self.execute(stamp), "NetPulse speed test"
+        )
+        try:
+            await self.task
+        finally:
+            self.task = None
+
+    async def execute(self, stamp):
+        record = dict(self.data)
+        if stamp:
+            record["slot"] = stamp
+        self.async_set_updated_data(dict(record, status="queued"))
+        async with self.lock:
+            self.changed = False
+            self.async_set_updated_data(dict(record, status="testing"))
+            remove = None
+            try:
+                if self.cfg.get("guard"):
+                    remove = async_track_state_change_event(
+                        self.hass, [self.cfg["guard"]], self.track
+                    )
+                result = await measure(self.cfg, self.guard)
+            except WrongProvider:
+                record["status"] = "skipped"
+            except (OSError, TimeoutError, aiohttp.ClientError, ValueError):
+                record["status"] = "failed"
+            else:
+                record.update(
+                    status="ok", result=result, when=dt_util.utcnow().isoformat()
+                )
+            finally:
+                if remove:
+                    remove()
+            record["attempt"] = dt_util.utcnow().isoformat()
+            await self.store.async_save(record)
+            self.async_set_updated_data(record)
+        if self.cfg.get("notify") and record["status"] == "ok":
+            await self.hass.services.async_call(
+                "script",
+                "turn_on",
+                {
+                    "entity_id": self.cfg["notify"],
+                    "variables": {
+                        "title": f"NetPulse · {self.cfg['name']}",
+                        "message": speeds(result),
+                    },
+                },
+            )
+
+
+def speeds(result):
+    return f"↓ {result['download']:g}  ↑ {result['upload']:g} Mbit/s"
+
+
+async def async_setup_entry(hass, entry):
+    runner = entry.runtime_data = Runner(hass, entry)
+    await runner.start()
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(hass, entry):
+    runner = entry.runtime_data
+    runner.closed = True
+    if runner.task:
+        runner.task.cancel()
+        await asyncio.gather(runner.task, return_exceptions=True)
+    ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    runner.closed = ok
+    return ok
+
+
+async def async_remove_entry(hass, entry):
+    await Store(hass, 1, f"{DOMAIN}.{entry.entry_id}").async_remove()

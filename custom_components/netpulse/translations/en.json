@@ -1,0 +1,131 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connection",
+        "description": "NetPulse uses IPinfo and Cloudflare. Set ASN to 0 to detect a new provider. Only select a guard if testing requires a specific state.",
+        "data": {
+          "name": "Name",
+          "interface": "Network interface",
+          "asn": "Provider ASN (0 = detect)",
+          "enabled": "Automatic tests",
+          "start": "Local start time",
+          "hours": "Interval in hours",
+          "limit": "Max MB per direction, excluding warm-up",
+          "ping_host": "Ping target (public IPv4)",
+          "guard": "Guard entity (optional)",
+          "required_state": "Required raw state",
+          "notify": "Script on success"
+        }
+      },
+      "reconfigure": {
+        "title": "Connection",
+        "description": "NetPulse uses IPinfo and Cloudflare. Set ASN to 0 to detect a new provider. Only select a guard if testing requires a specific state.",
+        "data": {
+          "name": "Name",
+          "interface": "Network interface",
+          "asn": "Provider ASN (0 = detect)",
+          "enabled": "Automatic tests",
+          "start": "Local start time",
+          "hours": "Interval in hours",
+          "limit": "Max MB per direction, excluding warm-up",
+          "ping_host": "Ping target (public IPv4)",
+          "guard": "Guard entity (optional)",
+          "required_state": "Required raw state",
+          "notify": "Script on success"
+        }
+      },
+      "confirm": {
+        "title": "Confirm provider",
+        "description": "Is {provider} (AS{asn}) the expected provider on {interface}? Cancel if incorrect."
+      }
+    },
+    "error": {
+      "offline": "Cannot identify provider. Check routing or enter ASN manually.",
+      "guard": "Supply both guard entity and state.",
+      "invalid": "Check name, interface and IPv4 address.",
+      "duplicate": "Name already in use."
+    },
+    "abort": {
+      "reconfigure_successful": "Updated"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Connection",
+        "description": "NetPulse uses IPinfo and Cloudflare. Set ASN to 0 to detect a new provider. Only select a guard if testing requires a specific state.",
+        "data": {
+          "name": "Name",
+          "interface": "Network interface",
+          "asn": "Provider ASN (0 = detect)",
+          "enabled": "Automatic tests",
+          "start": "Local start time",
+          "hours": "Interval in hours",
+          "limit": "Max MB per direction, excluding warm-up",
+          "ping_host": "Ping target (public IPv4)",
+          "guard": "Guard entity (optional)",
+          "required_state": "Required raw state",
+          "notify": "Script on success"
+        }
+      },
+      "confirm": {
+        "title": "Confirm provider",
+        "description": "Is {provider} (AS{asn}) the expected provider on {interface}? Cancel if incorrect."
+      }
+    },
+    "error": {
+      "offline": "Cannot identify provider. Check routing or enter ASN manually.",
+      "guard": "Supply both guard entity and state.",
+      "invalid": "Check name, interface and IPv4 address.",
+      "duplicate": "Name already in use."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "download": {
+        "name": "Download"
+      },
+      "upload": {
+        "name": "Upload"
+      },
+      "ping": {
+        "name": "Ping"
+      },
+      "jitter": {
+        "name": "Jitter"
+      },
+      "loss": {
+        "name": "Packet loss"
+      },
+      "summary": {
+        "name": "Speed"
+      },
+      "details": {
+        "name": "Test details"
+      },
+      "last_test": {
+        "name": "Last test"
+      },
+      "status": {
+        "name": "Test status",
+        "state": {
+          "idle": "Idle",
+          "queued": "Queued",
+          "testing": "Testing",
+          "ok": "Completed",
+          "failed": "Failed",
+          "skipped": "Skipped"
+        }
+      },
+      "provider": {
+        "name": "Provider"
+      }
+    },
+    "button": {
+      "run": {
+        "name": "Run test"
+      }
+    }
+  }
+}

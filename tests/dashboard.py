@@ -1,0 +1,36 @@
+"""Validate the public HomePulse example and both UI languages."""
+
+import json
+from pathlib import Path
+
+root = Path("custom_components/netpulse")
+assert json.loads((root / "manifest.json").read_text())["config_flow"]
+for lang in ("da", "en"):
+    tr = json.loads((root / "translations" / f"{lang}.json").read_text())
+    for key in ("summary", "details", "status", "last_test"):
+        assert tr["entity"]["sensor"][key]["name"]
+    assert (
+        tr["options"]["step"]["init"]
+        == tr["config"]["step"]["user"]
+        == tr["config"]["step"]["reconfigure"]
+    )
+    assert set(tr["config"]["step"]["user"]["data"]) == {
+        "name",
+        "interface",
+        "asn",
+        "enabled",
+        "start",
+        "hours",
+        "limit",
+        "ping_host",
+        "guard",
+        "required_state",
+        "notify",
+    }
+card = json.loads(Path("examples/homepulse.json").read_text())
+group = card["groups"][0]
+assert group["layout"] == "duo" and group["columns"] == len(group["items"]) == 2
+for item in group["items"]:
+    assert item["secondary_entity"].endswith("_speed")
+    assert item["secondary2_entity"].endswith("_test_details")
+    assert item["entity"] != item["secondary_entity"]

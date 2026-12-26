@@ -1,0 +1,131 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Forbindelse",
+        "description": "NetPulse bruger IPinfo og Cloudflare. Vælg ASN 0 ved skift af udbyder. Vælg kun en kontrolsensor, hvis forbindelsen skal have en bestemt tilstand før test.",
+        "data": {
+          "name": "Navn",
+          "interface": "Netværksinterface",
+          "asn": "Udbyderens ASN (0 = find automatisk)",
+          "enabled": "Automatiske tests",
+          "start": "Starttid, lokal tid",
+          "hours": "Interval i timer",
+          "limit": "Maks. MB pr. retning, ekskl. opvarmning",
+          "ping_host": "Pingmål (offentlig IPv4)",
+          "guard": "Kontrolsensor (valgfri)",
+          "required_state": "Krævet rå tilstand",
+          "notify": "Script ved gennemført test"
+        }
+      },
+      "reconfigure": {
+        "title": "Forbindelse",
+        "description": "NetPulse bruger IPinfo og Cloudflare. Vælg ASN 0 ved skift af udbyder. Vælg kun en kontrolsensor, hvis forbindelsen skal have en bestemt tilstand før test.",
+        "data": {
+          "name": "Navn",
+          "interface": "Netværksinterface",
+          "asn": "Udbyderens ASN (0 = find automatisk)",
+          "enabled": "Automatiske tests",
+          "start": "Starttid, lokal tid",
+          "hours": "Interval i timer",
+          "limit": "Maks. MB pr. retning, ekskl. opvarmning",
+          "ping_host": "Pingmål (offentlig IPv4)",
+          "guard": "Kontrolsensor (valgfri)",
+          "required_state": "Krævet rå tilstand",
+          "notify": "Script ved gennemført test"
+        }
+      },
+      "confirm": {
+        "title": "Bekræft udbyder",
+        "description": "Er {provider} (AS{asn}) den rigtige udbyder på {interface}? Afbryd ved forkert forbindelse."
+      }
+    },
+    "error": {
+      "offline": "Kan ikke identificere udbyderen. Kontrollér ruten eller angiv ASN manuelt.",
+      "guard": "Udfyld både sensor og tilstand.",
+      "invalid": "Kontrollér navn, interface og IPv4-adresse.",
+      "duplicate": "Navnet er i brug."
+    },
+    "abort": {
+      "reconfigure_successful": "Opdateret"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Forbindelse",
+        "description": "NetPulse bruger IPinfo og Cloudflare. Vælg ASN 0 ved skift af udbyder. Vælg kun en kontrolsensor, hvis forbindelsen skal have en bestemt tilstand før test.",
+        "data": {
+          "name": "Navn",
+          "interface": "Netværksinterface",
+          "asn": "Udbyderens ASN (0 = find automatisk)",
+          "enabled": "Automatiske tests",
+          "start": "Starttid, lokal tid",
+          "hours": "Interval i timer",
+          "limit": "Maks. MB pr. retning, ekskl. opvarmning",
+          "ping_host": "Pingmål (offentlig IPv4)",
+          "guard": "Kontrolsensor (valgfri)",
+          "required_state": "Krævet rå tilstand",
+          "notify": "Script ved gennemført test"
+        }
+      },
+      "confirm": {
+        "title": "Bekræft udbyder",
+        "description": "Er {provider} (AS{asn}) den rigtige udbyder på {interface}? Afbryd ved forkert forbindelse."
+      }
+    },
+    "error": {
+      "offline": "Kan ikke identificere udbyderen. Kontrollér ruten eller angiv ASN manuelt.",
+      "guard": "Udfyld både sensor og tilstand.",
+      "invalid": "Kontrollér navn, interface og IPv4-adresse.",
+      "duplicate": "Navnet er i brug."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "download": {
+        "name": "Download"
+      },
+      "upload": {
+        "name": "Upload"
+      },
+      "ping": {
+        "name": "Ping"
+      },
+      "jitter": {
+        "name": "Jitter"
+      },
+      "loss": {
+        "name": "Pakketab"
+      },
+      "summary": {
+        "name": "Hastighed"
+      },
+      "details": {
+        "name": "Måledetaljer"
+      },
+      "last_test": {
+        "name": "Seneste test"
+      },
+      "status": {
+        "name": "Teststatus",
+        "state": {
+          "idle": "Afventer",
+          "queued": "I kø",
+          "testing": "Tester",
+          "ok": "Gennemført",
+          "failed": "Fejl",
+          "skipped": "Sprunget over"
+        }
+      },
+      "provider": {
+        "name": "Udbyder"
+      }
+    },
+    "button": {
+      "run": {
+        "name": "Kør test"
+      }
+    }
+  }
+}
