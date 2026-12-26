@@ -16,6 +16,8 @@ UNITS = {
     "ping": "ms",
     "jitter": "ms",
     "loss": "%",
+    "duration": "s",
+    "data_used": "MB",
 }
 KEYS = [*UNITS, "summary", "details", "last_test", "status", "provider"]
 
@@ -69,6 +71,13 @@ class Reading(NetEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         d = self.coordinator.data
+        if self.key in ("duration", "data_used"):
+            return {
+                k: v
+                for k, v in (d.get("result") or {}).items()
+                if k.endswith(("_bytes", "_seconds", "_streams"))
+                or k in ("profile", "test_server", "adaptive")
+            }
         if self.key in ("ping", "jitter", "loss", "status"):
             meta = {
                 k: v

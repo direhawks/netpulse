@@ -1,3 +1,5 @@
+![NetPulse](custom_components/netpulse/brand/icon.png)
+
 # NetPulse
 
 Measure each internet connection on its own schedule and display the latest results in Home Assistant. The standalone dashboard card supports one or two links, ten themes and a visual editor. HomePulse is optional.
@@ -9,6 +11,10 @@ Measure each internet connection on its own schedule and display the latest resu
 1. In HACS, add `https://github.com/direhawks/netpulse` as a custom **Integration** repository. Install NetPulse and restart Home Assistant.
 2. In **Settings → Devices & services**, add NetPulse once per connection. Select the interface, confirm the provider and set a schedule. The default is 03:00 daily.
 3. Press **Run test** on each device. Each interface needs a working internet route. [Network setup, measurements and data usage](docs/integration.md).
+
+## Measurement settings
+
+Under **Configure**, select Quick, Normal or Precise and 4–16 streams per connection. Cloudflare works out of the box. You can also use your own HTTPS LibreSpeed backend. See [profiles and traffic accounting](docs/integration.md#profiles). Run a fresh test to populate the duration and data sensors.
 
 ## Dashboard card
 

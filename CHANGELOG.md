@@ -1,6 +1,10 @@
-## NetPulse 1.2.0
+## NetPulse 1.3.0
 
-- NetPulse now includes a dashboard card with ten themes, including Original and Original kompakt.
-- The integration loads the card automatically. Update through HACS, restart Home Assistant and refresh your dashboard. No separate frontend installation or resource is required.
-- Add the NetPulse card from the dashboard picker. Choose one or two Speed sensors and optional WAN status sensors. Edit appearance, precision, time and quality fields visually.
-- Existing schedules, entities and HomePulse cards are unchanged.
+- New NetPulse icon in standard and high resolution, bundled for Home Assistant 2026.3 and newer.
+- Choose Quick, Normal or Precise and 4, 8, 12 or 16 parallel streams per connection.
+- Adapt transfer sizes to measured speed or select fixed blocks. Uploads reuse a 256 KiB buffer.
+- Choose Cloudflare or supply an authorized HTTPS LibreSpeed PHP backend.
+- See test duration, transferred payload including warm-up, per-direction timing, stream count and test server.
+- Existing entries keep their schedules, interfaces, provider checks, data limits and dashboard cards. Defaults are Normal, four streams, adaptive sizing and Cloudflare.
+
+Update through HACS, restart Home Assistant and run a test to populate the new sensors. No routing changes are required.

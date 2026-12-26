@@ -1,6 +1,6 @@
 # NetPulse
 
-Scheduled, interface-bound internet measurements for Home Assistant on Linux. Each connection has its own device, ten sensors and a test button. No router switching or route changes.
+Scheduled, interface-bound internet measurements for Home Assistant on Linux. Each connection has its own device, twelve sensors and a test button. No router switching or route changes.
 
 ## Install
 
@@ -36,12 +36,30 @@ secondary2_entity: sensor.fiber_test_details
 
 Speed shows download and upload. Test details includes time and latency with a warning after failed or skipped attempts. Individual sensors expose download, upload, ping, jitter, loss, last successful test, status and provider.
 
+## Profiles
+
+Select **Configure** for each connection. Existing entries default to Normal, 4 streams, adaptive sizing and Cloudflare. Compare like-for-like runs on the same server and network path. A VPN measures the tunnel as well as the line.
+
+| Profile | Window per direction | Cloudflare warm-up per stream |
+| --- | --- | --- |
+| Quick | 3 s | 25 kB |
+| Normal | 7 s | 100 kB |
+| Precise | 15 s | 250 kB |
+
+Each direction stops scheduling work when its window or shared MB budget is reached. Outstanding requests finish first. A larger window cannot extend a test that has exhausted the budget. The Precise profile favors longer samples and does not guarantee a particular accuracy. Choose 4, 8, 12 or 16 streams. Higher concurrency may increase CPU use. Adaptive mode sizes the next request from each stream's last speed. Fixed mode uses up to 2 MB per block. Uploads share an immutable 256 KiB buffer.
+
+For LibreSpeed supply the HTTPS directory containing garbage.php and empty.php, for example `https://your-server.example/backend`. Only use a server you control or have permission to test. No credentials, query strings or redirects. Allow POST requests up to 8 MB. LibreSpeed downloads use whole MiB blocks, so a small budget can reduce the number of active streams. Its download warm-up uses one MiB per warmed stream, limited to one stream per 8 MB of budget (minimum one). IPinfo still checks the public provider before and after the test.
+
+**Test duration** measures elapsed seconds including provider checks, ping and warm-up, excluding queue time. **Test data used** counts completed download and upload test payload in decimal MB, including warm-up. It excludes transport overhead, replies to uploads, ping, provider lookups and failed attempts. It is not a billing counter. Attributes include raw bytes, seconds per direction, stream counts, server and profile. Values refer to the last successful run.
+
 ## Measurement and privacy
 
-Four parallel HTTPS transfers to speed.cloudflare.com estimate application throughput including protocol delays and local Wi-Fi limits. IPinfo receives public IP lookups before and after the test. Provider mismatch or lookup failure prevents a new result. ICMP probes use the chosen public IPv4 target. If datagram ICMP fails locally, NetPulse tries raw ICMP on the same interface. See probe_method, probe_replies or probe_error on Test status. Both methods require Linux socket permissions. Ten timeouts mean 100% loss. A local error leaves the metrics unavailable. These are estimates, especially for fast lines with small samples.
+Parallel HTTPS transfers to the selected server estimate application throughput including protocol delays and local Wi-Fi limits. IPinfo receives public IP lookups before and after the test. Provider mismatch or lookup failure prevents a new result. ICMP probes use the chosen public IPv4 target. If datagram ICMP fails locally, NetPulse tries raw ICMP on the same interface. See probe_method, probe_replies or probe_error on Test status. Both methods require Linux socket permissions. Ten timeouts mean 100% loss. A local error leaves the metrics unavailable. These are estimates, especially for fast lines with small samples.
 
 Default transfer budget is 64 MB per direction (4–512 configurable), about 128 MB per completed test plus warmup and overhead. Consider data caps. Neither external service is guaranteed available.
 
 ## Dansk
 
 Tilføj NetPulse én gang pr. forbindelse under Indstillinger → Enheder og tjenester. Vælg netværkskort, bekræft udbyderen, og vælg tidspunkt og interval. Standard er hver nat kl. 03.00. Brug Konfigurer til at ændre valgene. Prøv først en manuel test. Hvis reserveforbindelsen kun har en rute til antennen, skal værten også have en separat internetrute til trafik bundet til Wi-Fi. NetPulse ændrer ikke dine netværksindstillinger.
+
+Under **Konfigurer** kan du vælge Hurtig, Normal eller Præcis, antal parallelle forbindelser, adaptiv blokstørrelse og testudbyder. Vælg Cloudflare eller angiv din egen LibreSpeed-server. Kør en ny test for at udfylde Testvarighed og Testdata.
