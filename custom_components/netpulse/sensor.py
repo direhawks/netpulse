@@ -57,6 +57,8 @@ class Reading(NetEntity, SensorEntity):
         if self.key == "status":
             return data["status"]
         if self.key == "last_error":
+            if not data.get("error_active", data["status"] == "failed"):
+                return "OK" if data.get("when") else None
             error = data.get("last_error")
             return f"{error['stage']} · {error['reason']}" if error else None
         if not result:
@@ -88,7 +90,7 @@ class Reading(NetEntity, SensorEntity):
                 k: v
                 for k, v in (d.get("result") or {}).items()
                 if k.endswith(("_bytes", "_seconds", "_streams"))
-                or k in ("profile", "test_server", "adaptive")
+                or k in ("profile", "test_server", "adaptive", "download_fallback")
             }
         if self.key in ("ping", "jitter", "loss", "status"):
             meta = {

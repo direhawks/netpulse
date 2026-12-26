@@ -14,7 +14,7 @@ Measure each internet connection on its own schedule and display the latest resu
 
 ## Measurement settings
 
-Under **Configure**, select Quick, Normal or Precise and 4–16 streams per connection. Cloudflare works out of the box. You can also use your own HTTPS LibreSpeed backend. See [profiles and traffic accounting](docs/integration.md#profiles). Run a fresh test to populate the duration and data sensors.
+Under **Configure**, select Quick, Normal or Precise and Auto or 4–16 streams separately for download and upload. Cloudflare works out of the box. You can also use your own HTTPS LibreSpeed backend. See [profiles and traffic accounting](docs/integration.md#profiles). Run a fresh test to populate the duration and data sensors.
 
 ## Dashboard card
 
@@ -29,4 +29,4 @@ The integration registers the card automatically. After a HACS update, restart H
 Opdater via HACS, genstart Home Assistant og genindlæs siden. Vælg **Rediger dashboard → Tilføj kort → NetPulse**. Vælg **Hastighed** for hver forbindelse og eventuelt en statussensor. Vælg **Original kompakt** for at vise navn og status på samme linje. Under **Visning** kan du slå ping, tidspunkt, jitter og pakketab til eller fra. Kortet viser den seneste vellykkede måling. Et advarselstegn viser, at seneste forsøg fejlede eller blev sprunget over.
 
 ### Troubleshooting
-Open the connection's **Last error** sensor for the last failure stage, UTC timestamp, interface, expected and detected ASN, provider (when available), HTTP status and timeout flag. The sensor is unknown until the first recorded failure and stays available after recovery. **Test status** and **Test details** show current failure attributes only. A skipped test reports its guard or provider mismatch separately. No log-level changes are needed.
+Open the connection's **Last error** sensor for the last failure stage, UTC timestamp, interface, expected and detected ASN, provider (when available), HTTP status and timeout flag. After a successful run the state returns to OK. The previous failure remains in its attributes. **Test status** and **Test details** show current failure attributes only. A skipped test reports its guard or provider mismatch separately. No log-level changes are needed.

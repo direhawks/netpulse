@@ -1,3 +1,11 @@
+## NetPulse 1.3.2
+
+- Select download and upload parallelism independently or calibrate either direction with Auto. Existing stream counts are preserved.
+- Limit adaptive download blocks and retry oversized Cloudflare downloads at the initial size on HTTP 403. Only successful payload counts.
+- Last error returns to OK after success and retains the latest failure in its attributes.
+
+Update through HACS and restart Home Assistant.
+
 ## NetPulse 1.3.1
 
 - Show the last failure and current test diagnostics per connection, even with logging disabled. Preserve successful readings.

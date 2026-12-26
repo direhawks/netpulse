@@ -83,6 +83,8 @@ class Profiles(IsolatedAsyncioTestCase):
                     "profile": profile,
                     "ping_host": "1.1.1.1",
                 }
+                if profile == "precise":
+                    cfg.update(streams="auto", upload_streams="8")
                 if libre:
                     cfg.update(
                         backend="librespeed", server=base, profile="quick", streams="8"
@@ -101,6 +103,10 @@ class Profiles(IsolatedAsyncioTestCase):
                     patch.object(engine, "probes", AsyncMock(return_value={})),
                 ):
                     result = await engine.measure(cfg, lambda: None)
+                if profile == "precise":
+                    self.assertEqual(result["upload_streams"], 8)
+                    self.assertIn(result["download_streams"], (4, 8, 12, 16))
+                    self.assertEqual(result["download_calibration_bytes"], 16000000)
                 self.assertEqual(check.await_count, 2)
                 self.assertEqual(
                     result["download_bytes"], 4 * engine.MIB if libre else 5000000
@@ -129,3 +135,36 @@ class Profiles(IsolatedAsyncioTestCase):
             else:
                 self.assertEqual(await engine.provider(client), (123, "Example"))
             self.assertEqual(client.get.call_count, 2 if status == 503 else 1)
+
+    async def test_calibration(self):
+        self.assertEqual(engine.stream_modes({"streams": "12"})["upload"], "12")
+        self.assertEqual(engine.stream_modes({"streams": "16", "upload_streams": "8"}),
+                         {"download": "16", "upload": "8"})
+        with patch.object(engine, "transfer", AsyncMock()), patch.object(
+            engine, "monotonic", side_effect=[0, 4, 4, 5, 5, 5.98, 6, 8]
+        ):
+            selected, used = await engine.calibrate(
+                None, False, 250000, None, lambda: None, 512000000
+            )
+        self.assertEqual(selected, 8)
+        self.assertEqual(used, 16000000)
+
+    async def test_403_bounded_recovery(self):
+        stats = {}
+        accepted = []
+
+        async def send(client, upload, size, server):
+            await asyncio.sleep(0)
+            if size > 2000000:
+                raise aiohttp.ClientResponseError(None, (), status=403)
+            accepted.append(size)
+
+        with patch.object(engine, "transfer", send):
+            await engine.throughput(None, False, 128, stats=stats)
+            self.assertEqual(stats["download_fallback"], "HTTP 403")
+            self.assertEqual(sum(accepted), 128000000)
+            self.assertEqual(stats["download_bytes"], sum(accepted))
+        with patch.object(engine, "transfer", AsyncMock(
+            side_effect=aiohttp.ClientResponseError(None, (), status=403)
+        )), self.assertRaises(aiohttp.ClientResponseError):
+            await engine.throughput(None, False, 128)

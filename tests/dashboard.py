@@ -24,6 +24,7 @@ for lang in ("da", "en"):
         "limit",
         "profile",
         "streams",
+        "upload_streams",
         "adaptive",
         "backend",
         "server",

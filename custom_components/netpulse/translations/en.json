@@ -17,7 +17,8 @@
           "required_state": "Required raw state",
           "notify": "Script on success",
           "profile": "Test profile",
-          "streams": "Parallel streams",
+          "streams": "Parallel streams · download",
+          "upload_streams": "Parallel streams · upload",
           "adaptive": "Adapt block size to speed",
           "backend": "Test provider",
           "server": "LibreSpeed only · https://example.org/backend"
@@ -39,7 +40,8 @@
           "required_state": "Required raw state",
           "notify": "Script on success",
           "profile": "Test profile",
-          "streams": "Parallel streams",
+          "streams": "Parallel streams · download",
+          "upload_streams": "Parallel streams · upload",
           "adaptive": "Adapt block size to speed",
           "backend": "Test provider",
           "server": "LibreSpeed only · https://example.org/backend"
@@ -79,7 +81,8 @@
           "required_state": "Required raw state",
           "notify": "Script on success",
           "profile": "Test profile",
-          "streams": "Parallel streams",
+          "streams": "Parallel streams · download",
+          "upload_streams": "Parallel streams · upload",
           "adaptive": "Adapt block size to speed",
           "backend": "Test provider",
           "server": "LibreSpeed only · https://example.org/backend"

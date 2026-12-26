@@ -17,7 +17,8 @@
           "required_state": "Krævet rå tilstand",
           "notify": "Script ved gennemført test",
           "profile": "Testprofil",
-          "streams": "Parallelle forbindelser",
+          "streams": "Parallelle forbindelser · download",
+          "upload_streams": "Parallelle forbindelser · upload",
           "adaptive": "Tilpas blokstørrelsen efter hastigheden",
           "backend": "Testudbyder",
           "server": "Kun LibreSpeed · https://server.dk/backend"
@@ -39,7 +40,8 @@
           "required_state": "Krævet rå tilstand",
           "notify": "Script ved gennemført test",
           "profile": "Testprofil",
-          "streams": "Parallelle forbindelser",
+          "streams": "Parallelle forbindelser · download",
+          "upload_streams": "Parallelle forbindelser · upload",
           "adaptive": "Tilpas blokstørrelsen efter hastigheden",
           "backend": "Testudbyder",
           "server": "Kun LibreSpeed · https://server.dk/backend"
@@ -79,7 +81,8 @@
           "required_state": "Krævet rå tilstand",
           "notify": "Script ved gennemført test",
           "profile": "Testprofil",
-          "streams": "Parallelle forbindelser",
+          "streams": "Parallelle forbindelser · download",
+          "upload_streams": "Parallelle forbindelser · upload",
           "adaptive": "Tilpas blokstørrelsen efter hastigheden",
           "backend": "Testudbyder",
           "server": "Kun LibreSpeed · https://server.dk/backend"
