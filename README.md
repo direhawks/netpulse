@@ -27,3 +27,6 @@ The integration registers the card automatically. After a HACS update, restart H
 ## Dansk
 
 Opdater via HACS, genstart Home Assistant og genindlæs siden. Vælg **Rediger dashboard → Tilføj kort → NetPulse**. Vælg **Hastighed** for hver forbindelse og eventuelt en statussensor. Vælg **Original kompakt** for at vise navn og status på samme linje. Under **Visning** kan du slå ping, tidspunkt, jitter og pakketab til eller fra. Kortet viser den seneste vellykkede måling. Et advarselstegn viser, at seneste forsøg fejlede eller blev sprunget over.
+
+### Troubleshooting
+Open the connection's **Last error** sensor for the last failure stage, UTC timestamp, interface, expected and detected ASN, provider (when available), HTTP status and timeout flag. The sensor is unknown until the first recorded failure and stays available after recovery. **Test status** and **Test details** show current failure attributes only. A skipped test reports its guard or provider mismatch separately. No log-level changes are needed.

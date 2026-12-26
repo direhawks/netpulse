@@ -81,3 +81,13 @@ class Tests(IsolatedAsyncioTestCase):
             await runner.run()
             self.assertEqual(runner.data["status"], "skipped")
             self.assertIn("⚠", Reading(runner, "details").native_value)
+            test.side_effect = TimeoutError("private URL")
+            await runner.run()
+            error = Reading(runner, "last_error")
+            self.assertTrue(error.extra_state_attributes["timeout"])
+            self.assertNotIn("private URL", str(runner.data))
+            self.assertEqual(Reading(runner, "details").extra_state_attributes["reason"], "Timeout")
+            test.side_effect = None
+            await runner.run()
+            self.assertIn("Timeout", error.native_value)
+            self.assertNotIn("reason", Reading(runner, "status").extra_state_attributes)

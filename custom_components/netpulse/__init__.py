@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import socket
 from datetime import time
 from pathlib import Path
 
@@ -50,6 +51,26 @@ def identity(cfg):
     return [
         cfg.get(k) for k in ("interface", "asn", "guard", "required_state", "ping_host")
     ]
+
+
+def failure_reason(exc):
+    """Never expose arbitrary exception text, URLs, headers or credentials."""
+    if isinstance(exc, aiohttp.ClientResponseError):
+        return f"HTTP {exc.status}"
+    if isinstance(exc, TimeoutError):
+        return "Timeout"
+    if isinstance(exc, (socket.gaierror, aiohttp.ClientConnectorDNSError)):
+        return "DNS lookup failed"
+    if isinstance(exc, aiohttp.ClientSSLError):
+        return "TLS connection failed"
+    if isinstance(exc, OSError) and exc.errno:
+        return f"{type(exc).__name__} (errno {exc.errno})"
+    if isinstance(exc, ValueError) and str(exc) in {
+        "Incomplete transfer", "Incomplete download", "Unexpected payload",
+        "No data", "Invalid network identity",
+    }:
+        return str(exc)
+    return type(exc).__name__
 
 
 class Runner(DataUpdateCoordinator):
@@ -115,17 +136,37 @@ class Runner(DataUpdateCoordinator):
         async with self.lock:
             self.changed = False
             self.async_set_updated_data(dict(record, status="testing"))
+            diagnostic = {
+                "stage": "guard",
+                "interface": self.cfg["interface"],
+                "expected_asn": self.cfg["asn"],
+                "backend": self.cfg.get("backend", "cloudflare"),
+            }
             remove = None
             try:
                 if self.cfg.get("guard"):
                     remove = async_track_state_change_event(
                         self.hass, [self.cfg["guard"]], self.track
                     )
-                result = await measure(self.cfg, self.guard)
+                result = await measure(self.cfg, self.guard, diagnostic)
             except WrongProvider:
                 record["status"] = "skipped"
-            except (OSError, TimeoutError, aiohttp.ClientError, ValueError):
+                record["skip_reason"] = (
+                    "Provider mismatch" if diagnostic.get("detected_asn") not in
+                    (None, self.cfg["asn"]) else "Guard condition not met"
+                )
+            except Exception as exc:
                 record["status"] = "failed"
+                diagnostic.update(
+                    reason=failure_reason(exc),
+                    failed_at=dt_util.utcnow().isoformat(),
+                    http_status=getattr(exc, "status", None),
+                    timeout=isinstance(exc, TimeoutError),
+                )
+                record["last_error"] = diagnostic
+                _LOGGER.warning("Test failed on %s during %s (%s)",
+                                diagnostic["interface"], diagnostic["stage"],
+                                diagnostic["reason"])
             else:
                 record.update(
                     status="ok", result=result, when=dt_util.utcnow().isoformat()
@@ -133,6 +174,8 @@ class Runner(DataUpdateCoordinator):
             finally:
                 if remove:
                     remove()
+            if record["status"] != "skipped":
+                record.pop("skip_reason", None)
             record["attempt"] = dt_util.utcnow().isoformat()
             await self.store.async_save(record)
             self.async_set_updated_data(record)
