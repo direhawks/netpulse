@@ -38,7 +38,7 @@ Speed shows download and upload. Test details includes time and latency with a w
 
 ## Measurement and privacy
 
-Four parallel HTTPS transfers to speed.cloudflare.com estimate application throughput including protocol delays and local Wi-Fi limits. IPinfo receives public IP lookups before and after the test. Provider mismatch or lookup failure prevents a new result. ICMP probes use the chosen public IPv4 target. Restricted ICMP can leave latency unavailable. These are estimates, especially for fast lines with small samples.
+Four parallel HTTPS transfers to speed.cloudflare.com estimate application throughput including protocol delays and local Wi-Fi limits. IPinfo receives public IP lookups before and after the test. Provider mismatch or lookup failure prevents a new result. ICMP probes use the chosen public IPv4 target. If datagram ICMP fails locally, NetPulse tries raw ICMP on the same interface. See probe_method, probe_replies or probe_error on Test status. Both methods require Linux socket permissions. Ten timeouts mean 100% loss. A local error leaves the metrics unavailable. These are estimates, especially for fast lines with small samples.
 
 Default transfer budget is 64 MB per direction (4–512 configurable), about 128 MB per completed test plus warmup and overhead. Consider data caps. Neither external service is guaranteed available.
 

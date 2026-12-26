@@ -1,9 +1,8 @@
-## NetPulse 1.0.0
+## NetPulse 1.1.0
 
-- Configure one or more Linux network paths in Home Assistant, in Danish or English.
-- Schedule local-time tests per connection (default 03:00 daily) or press Run test.
-- Use ten sensors per connection, including two compact HomePulse lines.
-- Check the provider before and after each measurement and optionally require an entity state.
-- Keep the last successful measurement on failures and across restarts.
+- Warm all four HTTPS connections. Use independent adaptive transfers instead of synchronized 1 MB rounds. The configured data cap still applies per direction.
+- Send interface-bound ICMP echo requests in a worker. Retry with raw ICMP on local socket errors. No extra privileges requested.
+- Show probe method, reply count or OS errors in sensor attributes. A local permission error remains distinct from 100% loss.
+- Existing devices, entity IDs and schedules are retained. Run a fresh test after updating.
 
-Each path needs its own working IPv4 internet route. See the README before enabling a standby connection.
+Throughput depends on the full path to Cloudflare. No correction factor is applied.
