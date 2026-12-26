@@ -76,11 +76,13 @@ async def main():
                 "hours": "6",
                 "profile": "precise",
                 "streams": "8",
+                "upload_streams": "auto",
                 "backend": "librespeed",
                 "server": "https://example.org/backend/",
             },
         )
         await hass.async_block_till_done()
+        assert e.options["upload_streams"] == "auto"
         assert e.options["hours"] == "6"
         assert e.options["server"] == "https://example.org/backend"
         assert e.options["streams"] == "8" and e.options["profile"] == "precise"

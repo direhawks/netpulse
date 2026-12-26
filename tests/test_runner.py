@@ -89,5 +89,6 @@ class Tests(IsolatedAsyncioTestCase):
             self.assertEqual(Reading(runner, "details").extra_state_attributes["reason"], "Timeout")
             test.side_effect = None
             await runner.run()
-            self.assertIn("Timeout", error.native_value)
+            self.assertEqual(error.native_value, "OK")
+            self.assertEqual(error.extra_state_attributes["reason"], "Timeout")
             self.assertNotIn("reason", Reading(runner, "status").extra_state_attributes)

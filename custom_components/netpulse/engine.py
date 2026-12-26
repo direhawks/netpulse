@@ -159,6 +159,33 @@ async def parallel(*jobs):
         await asyncio.gather(*tasks, return_exceptions=True)
 
 
+def stream_modes(cfg):
+    download = cfg.get("streams", "4")
+    return {"download": download, "upload": cfg.get("upload_streams", download)}
+
+
+async def calibrate(client, upload, size, server, guard, budget):
+    """Compare warmed batches, preferring fewer streams within 5% of peak."""
+    scores = {}
+    used = 0
+    for count in (4, 8, 12, 16):
+        if server and not upload and count * MIB > budget:
+            break
+        guard()
+        batch = count * MIB if server and not upload else size * 16
+        block, extra = divmod(batch, count)
+        begin = monotonic()
+        await parallel(*(
+            transfer(client, upload, block + int(i < extra), server)
+            for i in range(count)
+        ))
+        elapsed = max(monotonic() - begin, 0.000001)
+        scores[count] = batch / elapsed
+        used += batch
+    threshold = max(scores.values(), default=0) * 0.95
+    return next((n for n, rate in scores.items() if rate >= threshold), 4), used
+
+
 async def throughput(
     client,
     upload,
@@ -177,21 +204,35 @@ async def throughput(
     remaining = (mb * 1000000 // unit) * unit
     streams = min(streams, remaining // unit)
     initial = min(2000000, remaining // streams)
-    ceiling = 8_000_000 if upload else 16_000_000
+    ceiling = 8_000_000 if upload or not server else 16_000_000
+    # Keep several blocks in flight near the end of a gigabit run.
+    if adaptive:
+        ceiling = min(ceiling, max(initial, remaining // (streams * 3)))
     floor = max(unit, 125000)
     start = monotonic()
 
     async def stream():
-        nonlocal remaining
+        nonlocal remaining, ceiling
         total = 0
         size = initial
         while remaining and monotonic() - start < window:
             if guard:
                 guard()
-            n = min(remaining, max(unit, (size // unit) * unit))
+            n = min(remaining, max(unit, (min(size, ceiling) // unit) * unit))
             remaining -= n
             before = monotonic()
-            await transfer(client, upload, n, server)
+            try:
+                await transfer(client, upload, n, server)
+            except aiohttp.ClientResponseError as exc:
+                if exc.status != 403 or server or upload or not adaptive or n <= initial:
+                    raise
+                # A rejected block contributes no payload. Return its reservation
+                # once and permanently cap this run at the initial block size.
+                ceiling = initial
+                remaining += n
+                if stats is not None:
+                    stats["download_fallback"] = "HTTP 403"
+                continue
             total += n
             if adaptive:
                 size = max(
@@ -291,11 +332,12 @@ async def measure(cfg, guard, diagnostic=None):
     started = monotonic()
     interface = cfg["interface"]
     profile = cfg.get("profile", "normal")
-    streams = int(cfg.get("streams", "4"))
+    modes = stream_modes(cfg)
+    capacity = max(16 if mode == "auto" else int(mode) for mode in modes.values())
     adaptive = cfg.get("adaptive", True)
     server = cfg["server"] if cfg.get("backend") == "librespeed" else None
     guard()
-    async with asyncio.timeout(165), session(interface, streams) as client:
+    async with asyncio.timeout(165), session(interface, capacity) as client:
         diagnostic["stage"] = "provider"
         org = await verify(client, cfg["asn"], diagnostic)
         diagnostic["stage"] = "ping"
@@ -304,6 +346,8 @@ async def measure(cfg, guard, diagnostic=None):
         for key in ("download", "upload"):
             guard()
             upload = key == "upload"
+            mode = modes[key]
+            streams = 16 if mode == "auto" else int(mode)
             count = streams
             size = PROFILES[profile][1]
             if server and not upload:
@@ -314,6 +358,13 @@ async def measure(cfg, guard, diagnostic=None):
                 *(transfer(client, upload, size, server) for _ in range(count))
             )
             warm += size * count
+            if mode == "auto":
+                diagnostic["stage"] = key + "_calibration"
+                streams, used = await calibrate(
+                    client, upload, size, server, guard, cfg["limit"] * 1_000_000
+                )
+                result[key + "_calibration_bytes"] = used
+                warm += used
             guard()
             diagnostic["stage"] = key
             result[key] = await throughput(

@@ -164,12 +164,14 @@ class Runner(DataUpdateCoordinator):
                     timeout=isinstance(exc, TimeoutError),
                 )
                 record["last_error"] = diagnostic
+                record["error_active"] = True
                 _LOGGER.warning("Test failed on %s during %s (%s)",
                                 diagnostic["interface"], diagnostic["stage"],
                                 diagnostic["reason"])
             else:
                 record.update(
-                    status="ok", result=result, when=dt_util.utcnow().isoformat()
+                    status="ok", error_active=False, result=result,
+                    when=dt_util.utcnow().isoformat()
                 )
             finally:
                 if remove:

@@ -56,7 +56,10 @@ def form(names, values):
                 }
             ),
             req("streams", "4"): sel.SelectSelector(
-                {"options": ["4", "8", "12", "16"]}
+                {"options": ["auto", "4", "8", "12", "16"]}
+            ),
+            req("upload_streams", values.get("streams", "4")): sel.SelectSelector(
+                {"options": ["auto", "4", "8", "12", "16"]}
             ),
             req("adaptive", True): bool,
             req("backend", "cloudflare"): sel.SelectSelector(

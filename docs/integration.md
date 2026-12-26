@@ -46,7 +46,11 @@ Select **Configure** for each connection. Existing entries default to Normal, 4 
 | Normal | 7 s | 100 kB |
 | Precise | 15 s | 250 kB |
 
-Each direction stops scheduling work when its window or shared MB budget is reached. Outstanding requests finish first. A larger window cannot extend a test that has exhausted the budget. The Precise profile favors longer samples and does not guarantee a particular accuracy. Choose 4, 8, 12 or 16 streams. Higher concurrency may increase CPU use. Adaptive mode sizes the next request from each stream's last speed. Fixed mode uses up to 2 MB per block. Uploads share an immutable 256 KiB buffer.
+Each direction stops scheduling work when its window or shared MB budget is reached. Outstanding requests finish first. A larger window cannot extend a test that has exhausted the budget. The Precise profile favors longer samples and does not guarantee a particular accuracy. Choose auto, 4, 8, 12 or 16 streams independently for download and upload. Older entries keep their shared count until edited. Higher concurrency may increase CPU use. Adaptive mode sizes the next request from each stream's last speed. Fixed mode uses up to 2 MB per block. Uploads share an immutable 256 KiB buffer.
+
+Auto compares warmed batches on each run and selects the smallest count within 5% of the fastest sample. This is a short estimate. Calibration counts toward data used and is outside the measurement budget, like warm-up. It adds up to 16 MB per direction on Cloudflare. LibreSpeed downloads use whole MiB and skip candidate batches larger than the budget (up to 40 MiB extra). Inspect actual stream counts in Test duration attributes.
+
+Adaptive Cloudflare downloads cap requests at 8 MB. If a larger-than-initial block returns HTTP 403, the remaining work uses the initial size of at most 2 MB. Another 403 on a small block stops the test. Test duration reports download_fallback when recovery was needed.
 
 For LibreSpeed supply the HTTPS directory containing garbage.php and empty.php, for example `https://your-server.example/backend`. Only use a server you control or have permission to test. No credentials, query strings or redirects. Allow POST requests up to 8 MB. LibreSpeed downloads use whole MiB blocks, so a small budget can reduce the number of active streams. Its download warm-up uses one MiB per warmed stream, limited to one stream per 8 MB of budget (minimum one). IPinfo still checks the public provider before and after the test.
 
