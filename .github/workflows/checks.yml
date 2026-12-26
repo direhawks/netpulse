@@ -1,0 +1,55 @@
+name: NetPulse
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  integration:
+    name: Regression · sensorer og handlinger
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: |
+          python3.13 -m venv "$RUNNER_TEMP/ha"
+          "$RUNNER_TEMP/ha/bin/pip" install homeassistant==2025.12.5
+          "$RUNNER_TEMP/ha/bin/python" -m unittest discover -s tests -v
+  editor:
+    name: Regression · editor og Masonry
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 tests/dashboard.py
+  publish:
+    needs: [integration, editor]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Publish and verify NetPulse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v$(jq -er .version custom_components/netpulse/manifest.json)
+          git archive --format=zip -o netpulse.zip HEAD:custom_components/netpulse
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" netpulse.zip --target "$GITHUB_SHA" --title "NetPulse $tag" --notes-file CHANGELOG.md
+          fi
+          gh release download "$tag" -p netpulse.zip -D verify
+          cmp netpulse.zip verify/netpulse.zip
