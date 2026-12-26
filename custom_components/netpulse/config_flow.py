@@ -8,9 +8,24 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector as sel
+from yarl import URL
 
 from . import DOMAIN
 from .engine import detect
+
+
+def backend_url(raw):
+    url = URL(raw.strip())
+    if (
+        url.scheme != "https"
+        or not url.host
+        or url.user is not None
+        or url.query_string
+        or url.fragment
+        or not url.port
+    ):
+        raise ValueError("Use an HTTPS backend directory")
+    return str(url).rstrip("/")
 
 
 def form(names, values):
@@ -34,6 +49,25 @@ def form(names, values):
             req("hours", "24"): sel.SelectSelector(
                 {"options": [str(i) for i in [1, 2, 3, 4, 6, 8, 12, 24]]}
             ),
+            req("profile", "normal"): sel.SelectSelector(
+                {
+                    "options": ["quick", "normal", "precise"],
+                    "translation_key": "profile",
+                }
+            ),
+            req("streams", "4"): sel.SelectSelector(
+                {"options": ["4", "8", "12", "16"]}
+            ),
+            req("adaptive", True): bool,
+            req("backend", "cloudflare"): sel.SelectSelector(
+                {
+                    "options": [
+                        {"value": "cloudflare", "label": "Cloudflare"},
+                        {"value": "librespeed", "label": "LibreSpeed"},
+                    ]
+                }
+            ),
+            opt("server"): str,
             req("limit", 64): vol.All(vol.Coerce(int), vol.Range(min=4, max=512)),
             req("ping_host", "1.1.1.1"): str,
             opt("guard"): sel.EntitySelector(
@@ -57,6 +91,13 @@ class Settings:
         errors = {}
         if user_input is not None:
             cfg = {**user_input, "name": user_input["name"].strip()}
+            if cfg.get("backend") == "librespeed":
+                try:
+                    cfg["server"] = backend_url(cfg.get("server", ""))
+                except ValueError:
+                    errors["server"] = "invalid_server"
+            else:
+                cfg.pop("server", None)
             if not cfg["name"] or cfg["interface"] not in names:
                 errors["base"] = "invalid"
             try:

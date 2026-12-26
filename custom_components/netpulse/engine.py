@@ -35,10 +35,10 @@ def bound_socket(interface, info):
         raise
 
 
-def session(interface):
+def session(interface, streams=4):
     connector = aiohttp.TCPConnector(
         family=socket.AF_INET,
-        limit=4,
+        limit=streams,
         socket_factory=lambda info: bound_socket(interface, info),
     )
     return aiohttp.ClientSession(
@@ -78,18 +78,53 @@ async def verify(client, expected):
     return org
 
 
-async def transfer(client, upload, size):
-    url = HOST + ("/__up" if upload else f"/__down?bytes={size}")
-    kw = {"data": bytes(size)} if upload else {}
+# Per-direction scheduling window, warm-up bytes per stream and adaptive target.
+PROFILES = {
+    "quick": (3, 25000, 0.3),
+    "normal": (7, 100000, 0.65),
+    "precise": (15, 250000, 1.0),
+}
+MIB = 1048576
+BLOCK = bytes(256 * 1024)
+
+
+async def transfer(client, upload, size, server=None):
+    """Reuse a bounded upload buffer, leaving backpressure to aiohttp."""
+    if server:
+        url = server + (
+            "/empty.php" if upload else f"/garbage.php?ckSize={size // MIB}"
+        )
+    else:
+        url = HOST + ("/__up" if upload else f"/__down?bytes={size}")
+    sent = 0
+
+    async def body():
+        nonlocal sent
+        while sent < size:
+            chunk = BLOCK[: size - sent]
+            sent += len(chunk)
+            yield chunk
+
+    kw = (
+        {
+            "data": body(),
+            "headers": {
+                "Content-Length": str(size),
+                "Content-Type": "application/octet-stream",
+            },
+        }
+        if upload
+        else {}
+    )
     async with client.request(
         "POST" if upload else "GET", url, allow_redirects=False, **kw
     ) as resp:
-        if not 200 <= resp.status < 300:
-            raise ValueError("Unexpected response")
+        if not 200 <= resp.status < 300 or (upload and sent != size):
+            raise ValueError("Incomplete transfer")
         count = 0
-        async for part in resp.content.iter_chunked(65536):
+        async for part in resp.content.iter_chunked(len(BLOCK)):
             count += len(part)
-            if count > max(size, 65536):
+            if count > (65536 if upload else size):
                 raise ValueError("Unexpected payload")
         if not upload and count != size:
             raise ValueError("Incomplete download")
@@ -105,30 +140,56 @@ async def parallel(*jobs):
         await asyncio.gather(*tasks, return_exceptions=True)
 
 
-async def throughput(client, upload, mb):
-    # Independent streams with a fixed combined budget. Adapt to slow uplinks.
-    remaining = mb * 1000000
+async def throughput(
+    client,
+    upload,
+    mb,
+    *,
+    streams=4,
+    profile="normal",
+    server=None,
+    adaptive=True,
+    stats=None,
+    guard=None,
+):
+    """Reserve each block before yielding. Count only complete responses."""
+    window, _, target = PROFILES[profile]
+    unit = MIB if server and not upload else 1
+    remaining = (mb * 1000000 // unit) * unit
+    streams = min(streams, remaining // unit)
+    initial = min(2000000, remaining // streams)
+    ceiling = 8_000_000 if upload else 16_000_000
+    floor = max(unit, 125000)
     start = monotonic()
 
     async def stream():
         nonlocal remaining
         total = 0
-        size = min(2000000, mb * 250000)
-        while remaining and monotonic() - start < 7:
-            n = min(size, remaining)
+        size = initial
+        while remaining and monotonic() - start < window:
+            if guard:
+                guard()
+            n = min(remaining, max(unit, (size // unit) * unit))
             remaining -= n
             before = monotonic()
-            await transfer(client, upload, n)
+            await transfer(client, upload, n, server)
             total += n
-            size = max(
-                125000, min(8000000, int(n * 0.6 / max(monotonic() - before, 0.001)))
-            )
+            if adaptive:
+                size = max(
+                    floor,
+                    min(ceiling, int(n * target / max(monotonic() - before, 0.001))),
+                )
         return total
 
-    total = sum(await parallel(*(stream() for _ in range(4))))
+    total = sum(await parallel(*(stream() for _ in range(streams))))
     elapsed = monotonic() - start
     if not total or elapsed <= 0:
         raise ValueError("No data")
+    if stats is not None:
+        key = "upload" if upload else "download"
+        stats[key + "_bytes"] = total
+        stats[key + "_seconds"] = round(elapsed, 3)
+        stats[key + "_streams"] = streams
     return round(total * 8 / elapsed / 1000000, 2)
 
 
@@ -205,18 +266,54 @@ async def probes(interface, host):
 
 
 async def measure(cfg, guard):
+    started = monotonic()
     interface = cfg["interface"]
+    profile = cfg.get("profile", "normal")
+    streams = int(cfg.get("streams", "4"))
+    adaptive = cfg.get("adaptive", True)
+    server = cfg["server"] if cfg.get("backend") == "librespeed" else None
     guard()
-    async with asyncio.timeout(110), session(interface) as client:
+    async with asyncio.timeout(165), session(interface, streams) as client:
         org = await verify(client, cfg["asn"])
         result = await probes(interface, cfg["ping_host"])
+        warm = 0
         for key in ("download", "upload"):
             guard()
+            upload = key == "upload"
+            count = streams
+            size = PROFILES[profile][1]
+            if server and not upload:
+                size = MIB
+                count = min(streams, max(1, cfg["limit"] // 8))
             await parallel(
-                *(transfer(client, key == "upload", 25000) for _ in range(4))
+                *(transfer(client, upload, size, server) for _ in range(count))
             )
-            result[key] = await throughput(client, key == "upload", cfg["limit"])
+            warm += size * count
+            guard()
+            result[key] = await throughput(
+                client,
+                upload,
+                cfg["limit"],
+                streams=streams,
+                profile=profile,
+                server=server,
+                adaptive=adaptive,
+                stats=result,
+                guard=guard,
+            )
         guard()
         await verify(client, cfg["asn"])
         guard()
-        return dict(result, provider=org, asn=cfg["asn"])
+        return dict(
+            result,
+            provider=org,
+            asn=cfg["asn"],
+            profile=profile,
+            adaptive=adaptive,
+            test_server=server or HOST,
+            warmup_bytes=warm,
+            data_used=round(
+                (warm + result["download_bytes"] + result["upload_bytes"]) / 1000000, 3
+            ),
+            duration=round(monotonic() - started, 2),
+        )

@@ -10,6 +10,10 @@ Measure each internet connection on its own schedule and display the latest resu
 2. In **Settings → Devices & services**, add NetPulse once per connection. Select the interface, confirm the provider and set a schedule. The default is 03:00 daily.
 3. Press **Run test** on each device. Each interface needs a working internet route. [Network setup, measurements and data usage](docs/integration.md).
 
+## Measurement settings
+
+Under **Configure**, select Quick, Normal or Precise and 4–16 streams per connection. Cloudflare works out of the box. You can also use your own HTTPS LibreSpeed backend. See [profiles and traffic accounting](docs/integration.md#profiles). Run a fresh test to populate the duration and data sensors.
+
 ## Dashboard card
 
 The integration registers the card automatically. After a HACS update, restart Home Assistant and refresh the browser. No manual resources or YAML are required. If you installed the preview manually, remove that old resource first.

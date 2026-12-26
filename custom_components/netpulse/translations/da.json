@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Forbindelse",
-        "description": "NetPulse bruger IPinfo og Cloudflare. Vælg ASN 0 ved skift af udbyder. Vælg kun en kontrolsensor, hvis forbindelsen skal have en bestemt tilstand før test.",
+        "description": "NetPulse bruger IPinfo og den valgte testserver. Vælg ASN 0 ved skift af udbyder. Vælg kun en kontrolsensor, hvis forbindelsen skal have en bestemt tilstand før test.",
         "data": {
           "name": "Navn",
           "interface": "Netværksinterface",
@@ -15,12 +15,17 @@
           "ping_host": "Pingmål (offentlig IPv4)",
           "guard": "Kontrolsensor (valgfri)",
           "required_state": "Krævet rå tilstand",
-          "notify": "Script ved gennemført test"
+          "notify": "Script ved gennemført test",
+          "profile": "Testprofil",
+          "streams": "Parallelle forbindelser",
+          "adaptive": "Tilpas blokstørrelsen efter hastigheden",
+          "backend": "Testudbyder",
+          "server": "Kun LibreSpeed · https://server.dk/backend"
         }
       },
       "reconfigure": {
         "title": "Forbindelse",
-        "description": "NetPulse bruger IPinfo og Cloudflare. Vælg ASN 0 ved skift af udbyder. Vælg kun en kontrolsensor, hvis forbindelsen skal have en bestemt tilstand før test.",
+        "description": "NetPulse bruger IPinfo og den valgte testserver. Vælg ASN 0 ved skift af udbyder. Vælg kun en kontrolsensor, hvis forbindelsen skal have en bestemt tilstand før test.",
         "data": {
           "name": "Navn",
           "interface": "Netværksinterface",
@@ -32,7 +37,12 @@
           "ping_host": "Pingmål (offentlig IPv4)",
           "guard": "Kontrolsensor (valgfri)",
           "required_state": "Krævet rå tilstand",
-          "notify": "Script ved gennemført test"
+          "notify": "Script ved gennemført test",
+          "profile": "Testprofil",
+          "streams": "Parallelle forbindelser",
+          "adaptive": "Tilpas blokstørrelsen efter hastigheden",
+          "backend": "Testudbyder",
+          "server": "Kun LibreSpeed · https://server.dk/backend"
         }
       },
       "confirm": {
@@ -44,7 +54,8 @@
       "offline": "Kan ikke identificere udbyderen. Kontrollér ruten eller angiv ASN manuelt.",
       "guard": "Udfyld både sensor og tilstand.",
       "invalid": "Kontrollér navn, interface og IPv4-adresse.",
-      "duplicate": "Navnet er i brug."
+      "duplicate": "Navnet er i brug.",
+      "invalid_server": "Angiv en HTTPS-adresse til LibreSpeed-backend uden login eller parametre."
     },
     "abort": {
       "reconfigure_successful": "Opdateret"
@@ -54,7 +65,7 @@
     "step": {
       "init": {
         "title": "Forbindelse",
-        "description": "NetPulse bruger IPinfo og Cloudflare. Vælg ASN 0 ved skift af udbyder. Vælg kun en kontrolsensor, hvis forbindelsen skal have en bestemt tilstand før test.",
+        "description": "NetPulse bruger IPinfo og den valgte testserver. Vælg ASN 0 ved skift af udbyder. Vælg kun en kontrolsensor, hvis forbindelsen skal have en bestemt tilstand før test.",
         "data": {
           "name": "Navn",
           "interface": "Netværksinterface",
@@ -66,7 +77,12 @@
           "ping_host": "Pingmål (offentlig IPv4)",
           "guard": "Kontrolsensor (valgfri)",
           "required_state": "Krævet rå tilstand",
-          "notify": "Script ved gennemført test"
+          "notify": "Script ved gennemført test",
+          "profile": "Testprofil",
+          "streams": "Parallelle forbindelser",
+          "adaptive": "Tilpas blokstørrelsen efter hastigheden",
+          "backend": "Testudbyder",
+          "server": "Kun LibreSpeed · https://server.dk/backend"
         }
       },
       "confirm": {
@@ -78,7 +94,8 @@
       "offline": "Kan ikke identificere udbyderen. Kontrollér ruten eller angiv ASN manuelt.",
       "guard": "Udfyld både sensor og tilstand.",
       "invalid": "Kontrollér navn, interface og IPv4-adresse.",
-      "duplicate": "Navnet er i brug."
+      "duplicate": "Navnet er i brug.",
+      "invalid_server": "Angiv en HTTPS-adresse til LibreSpeed-backend uden login eller parametre."
     }
   },
   "entity": {
@@ -120,11 +137,26 @@
       },
       "provider": {
         "name": "Udbyder"
+      },
+      "duration": {
+        "name": "Testvarighed"
+      },
+      "data_used": {
+        "name": "Testdata"
       }
     },
     "button": {
       "run": {
         "name": "Kør test"
+      }
+    }
+  },
+  "selector": {
+    "profile": {
+      "options": {
+        "quick": "Hurtig",
+        "normal": "Normal",
+        "precise": "Præcis"
       }
     }
   }

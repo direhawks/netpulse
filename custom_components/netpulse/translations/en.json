@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connection",
-        "description": "NetPulse uses IPinfo and Cloudflare. Set ASN to 0 to detect a new provider. Only select a guard if testing requires a specific state.",
+        "description": "NetPulse uses IPinfo and the selected test server. Set ASN to 0 to detect a new provider. Only select a guard if testing requires a specific state.",
         "data": {
           "name": "Name",
           "interface": "Network interface",
@@ -15,12 +15,17 @@
           "ping_host": "Ping target (public IPv4)",
           "guard": "Guard entity (optional)",
           "required_state": "Required raw state",
-          "notify": "Script on success"
+          "notify": "Script on success",
+          "profile": "Test profile",
+          "streams": "Parallel streams",
+          "adaptive": "Adapt block size to speed",
+          "backend": "Test provider",
+          "server": "LibreSpeed only · https://example.org/backend"
         }
       },
       "reconfigure": {
         "title": "Connection",
-        "description": "NetPulse uses IPinfo and Cloudflare. Set ASN to 0 to detect a new provider. Only select a guard if testing requires a specific state.",
+        "description": "NetPulse uses IPinfo and the selected test server. Set ASN to 0 to detect a new provider. Only select a guard if testing requires a specific state.",
         "data": {
           "name": "Name",
           "interface": "Network interface",
@@ -32,7 +37,12 @@
           "ping_host": "Ping target (public IPv4)",
           "guard": "Guard entity (optional)",
           "required_state": "Required raw state",
-          "notify": "Script on success"
+          "notify": "Script on success",
+          "profile": "Test profile",
+          "streams": "Parallel streams",
+          "adaptive": "Adapt block size to speed",
+          "backend": "Test provider",
+          "server": "LibreSpeed only · https://example.org/backend"
         }
       },
       "confirm": {
@@ -44,7 +54,8 @@
       "offline": "Cannot identify provider. Check routing or enter ASN manually.",
       "guard": "Supply both guard entity and state.",
       "invalid": "Check name, interface and IPv4 address.",
-      "duplicate": "Name already in use."
+      "duplicate": "Name already in use.",
+      "invalid_server": "Enter a LibreSpeed HTTPS backend directory without credentials or parameters."
     },
     "abort": {
       "reconfigure_successful": "Updated"
@@ -54,7 +65,7 @@
     "step": {
       "init": {
         "title": "Connection",
-        "description": "NetPulse uses IPinfo and Cloudflare. Set ASN to 0 to detect a new provider. Only select a guard if testing requires a specific state.",
+        "description": "NetPulse uses IPinfo and the selected test server. Set ASN to 0 to detect a new provider. Only select a guard if testing requires a specific state.",
         "data": {
           "name": "Name",
           "interface": "Network interface",
@@ -66,7 +77,12 @@
           "ping_host": "Ping target (public IPv4)",
           "guard": "Guard entity (optional)",
           "required_state": "Required raw state",
-          "notify": "Script on success"
+          "notify": "Script on success",
+          "profile": "Test profile",
+          "streams": "Parallel streams",
+          "adaptive": "Adapt block size to speed",
+          "backend": "Test provider",
+          "server": "LibreSpeed only · https://example.org/backend"
         }
       },
       "confirm": {
@@ -78,7 +94,8 @@
       "offline": "Cannot identify provider. Check routing or enter ASN manually.",
       "guard": "Supply both guard entity and state.",
       "invalid": "Check name, interface and IPv4 address.",
-      "duplicate": "Name already in use."
+      "duplicate": "Name already in use.",
+      "invalid_server": "Enter a LibreSpeed HTTPS backend directory without credentials or parameters."
     }
   },
   "entity": {
@@ -120,11 +137,26 @@
       },
       "provider": {
         "name": "Provider"
+      },
+      "duration": {
+        "name": "Test duration"
+      },
+      "data_used": {
+        "name": "Test data used"
       }
     },
     "button": {
       "run": {
         "name": "Run test"
+      }
+    }
+  },
+  "selector": {
+    "profile": {
+      "options": {
+        "quick": "Quick",
+        "normal": "Normal",
+        "precise": "Precise"
       }
     }
   }
