@@ -10,7 +10,7 @@ Measure each internet connection on its own schedule and display the latest resu
 
 1. In HACS, add `https://github.com/direhawks/netpulse` as a custom **Integration** repository. Install NetPulse and restart Home Assistant.
 2. In **Settings → Devices & services**, add NetPulse once per connection. Select the interface, confirm the provider and set a schedule. The default is 03:00 daily.
-3. Press **Run test** on each device. Each interface needs a working internet route. [Network setup, measurements and data usage](docs/integration.md).
+3. Press **Run test** on each device. Each interface needs a working internet route. For VPNs and private ping targets, see [VPN setup](docs/integration.md#vpn-and-private-ping-targets). [Network setup, measurements and data usage](docs/integration.md).
 
 ## Measurement settings
 

@@ -25,6 +25,19 @@ ip route get 1.1.1.1 oif wlan0
 
 The first should still use the primary router. The second needs the standby gateway via Wi-Fi. If missing, configure a separate policy routing table with the standby gateway and an output-interface rule for bound traffic on the host. Keep the primary default route intact. Verify both lookups again and confirm ASN detection. A shell inside an add-on may show container routes instead.
 
+## VPN and private ping targets
+
+Add another NetPulse entry; do not edit the existing WAN entries. A private ping target (RFC 1918 or shared CGNAT space) measures latency to that address, not the public internet. Download/upload still use the chosen internet test server.
+
+- **Network interface** selects an interface visible to Home Assistant Core, for example an existing tunnel interface.
+- **Local source IP** optionally binds every TCP and ICMP socket to an IPv4 address already assigned to the HA host. Use this with an existing source-based routing rule on the host or router; do not enter the remote router IP here.
+- **Expected local gateway** optionally checks the next hop reported by Linux for resolved HTTPS destinations. It requires the `ip` command in the HA Core environment and an expected public IP. Leave blank for point-to-point tunnels, or if the remote router is not the HA host's actual next hop. It does not create or select a route by itself.
+- **Expected public IPv4** is the known internet exit IP of the remote connection. With this enabled, IPinfo JSON verifies the exact public IP and ASN using a fresh bound connection before download, before upload and after the test. A mismatch skips the sample. A lookup failure also prevents a new result. If the remote exit IP changes, update the setting.
+
+For a separate site-to-site VPN, the remote router's private LAN address may be used as the ping target. To measure that site's internet, the VPN must also route internet traffic for the chosen interface or local source IP through the remote site's WAN. A tunnel that only carries remote LAN traffic cannot provide a remote internet speed test. If the VPN is on an upstream router rather than HA, configure that router's policy routing for a dedicated source address; NetPulse does not override the router's policy.
+
+Gateway checks are read-only and use the host route to resolved destinations; public-IP checks sample the exit at key points, not continuously. For strict prevention of any traffic using the wrong WAN during a transient outage, configure a fail-closed routing/firewall policy (VPN kill switch) on the host/router. DNS still uses the system resolver. No global routes are changed, and existing entries need no configuration changes.
+
 ## HomePulse
 
 [DUO example](../examples/homepulse.json) uses placeholder entity IDs. Pick the actual sensors under each device. Keep your existing primary status, icons and colors. Enable show_secondary and show_secondary2 on the group. Add these fields to each button, replacing the IDs.
@@ -66,7 +79,7 @@ For LibreSpeed supply the HTTPS directory containing garbage.php and empty.php, 
 
 ## Measurement and privacy
 
-Parallel HTTPS transfers to the selected server estimate application throughput including protocol delays and local Wi-Fi limits. IPinfo receives public IP lookups before and after the test. Provider mismatch or lookup failure prevents a new result. ICMP probes use the chosen public IPv4 target. If datagram ICMP fails locally, NetPulse tries raw ICMP on the same interface. See probe_method, probe_replies or probe_error on Test status. Both methods require Linux socket permissions. Ten timeouts mean 100% loss. A local error leaves the metrics unavailable. These are estimates, especially for fast lines with small samples.
+Parallel HTTPS transfers to the selected server estimate application throughput including protocol delays and local Wi-Fi limits. IPinfo receives public IP lookups before and after the test. Provider mismatch or lookup failure prevents a new result. ICMP probes use the chosen public or private IPv4 target. If datagram ICMP fails locally, NetPulse tries raw ICMP on the same interface. See probe_method, probe_replies or probe_error on Test status. Both methods require Linux socket permissions. Ten timeouts mean 100% loss. A local error leaves the metrics unavailable. These are estimates, especially for fast lines with small samples.
 
 Default transfer budget is 64 MB per direction (4–512 configurable), about 128 MB per completed test plus warmup and overhead. Consider data caps. Neither external service is guaranteed available.
 

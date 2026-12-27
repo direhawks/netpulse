@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connection",
-        "description": "NetPulse uses IPinfo and the selected test server. Set ASN to 0 to detect a new provider. Only select a guard if testing requires a specific state.",
+        "description": "NetPulse uses IPinfo and the selected test server. Set ASN to 0 to detect a new provider. Only select a guard if testing requires a specific state. For VPN: select the tunnel interface or a local source IP with an existing VPN route. Gateway verifies the next hop, but never changes routing. Enter the VPN exit public IP for additional verification.",
         "data": {
           "name": "Name",
           "interface": "Network interface",
@@ -12,7 +12,10 @@
           "start": "Local start time",
           "hours": "Interval in hours",
           "limit": "Max MB per direction, excluding warm-up",
-          "ping_host": "Ping target (public IPv4)",
+          "ping_host": "Ping target (public or private IPv4)",
+          "source_ip": "Local source IP (optional IPv4)",
+          "gateway": "Expected local gateway (optional IPv4)",
+          "expected_ip": "Expected public IPv4 (VPN verification)",
           "guard": "Guard entity (optional)",
           "required_state": "Required raw state",
           "notify": "Script on success",
@@ -26,7 +29,7 @@
       },
       "reconfigure": {
         "title": "Connection",
-        "description": "NetPulse uses IPinfo and the selected test server. Set ASN to 0 to detect a new provider. Only select a guard if testing requires a specific state.",
+        "description": "NetPulse uses IPinfo and the selected test server. Set ASN to 0 to detect a new provider. Only select a guard if testing requires a specific state. For VPN: select the tunnel interface or a local source IP with an existing VPN route. Gateway verifies the next hop, but never changes routing. Enter the VPN exit public IP for additional verification.",
         "data": {
           "name": "Name",
           "interface": "Network interface",
@@ -35,7 +38,10 @@
           "start": "Local start time",
           "hours": "Interval in hours",
           "limit": "Max MB per direction, excluding warm-up",
-          "ping_host": "Ping target (public IPv4)",
+          "ping_host": "Ping target (public or private IPv4)",
+          "source_ip": "Local source IP (optional IPv4)",
+          "gateway": "Expected local gateway (optional IPv4)",
+          "expected_ip": "Expected public IPv4 (VPN verification)",
           "guard": "Guard entity (optional)",
           "required_state": "Required raw state",
           "notify": "Script on success",
@@ -57,6 +63,8 @@
       "guard": "Supply both guard entity and state.",
       "invalid": "Check name, interface and IPv4 address.",
       "duplicate": "Name already in use.",
+      "required_ip": "Enter the expected public IP when checking a gateway.",
+      "wrong_path": "Public IP or gateway mismatch. Check VPN routing.",
       "invalid_server": "Enter a LibreSpeed HTTPS backend directory without credentials or parameters."
     },
     "abort": {
@@ -67,7 +75,7 @@
     "step": {
       "init": {
         "title": "Connection",
-        "description": "NetPulse uses IPinfo and the selected test server. Set ASN to 0 to detect a new provider. Only select a guard if testing requires a specific state.",
+        "description": "NetPulse uses IPinfo and the selected test server. Set ASN to 0 to detect a new provider. Only select a guard if testing requires a specific state. For VPN: select the tunnel interface or a local source IP with an existing VPN route. Gateway verifies the next hop, but never changes routing. Enter the VPN exit public IP for additional verification.",
         "data": {
           "name": "Name",
           "interface": "Network interface",
@@ -76,7 +84,10 @@
           "start": "Local start time",
           "hours": "Interval in hours",
           "limit": "Max MB per direction, excluding warm-up",
-          "ping_host": "Ping target (public IPv4)",
+          "ping_host": "Ping target (public or private IPv4)",
+          "source_ip": "Local source IP (optional IPv4)",
+          "gateway": "Expected local gateway (optional IPv4)",
+          "expected_ip": "Expected public IPv4 (VPN verification)",
           "guard": "Guard entity (optional)",
           "required_state": "Required raw state",
           "notify": "Script on success",
@@ -98,6 +109,8 @@
       "guard": "Supply both guard entity and state.",
       "invalid": "Check name, interface and IPv4 address.",
       "duplicate": "Name already in use.",
+      "required_ip": "Enter the expected public IP when checking a gateway.",
+      "wrong_path": "Public IP or gateway mismatch. Check VPN routing.",
       "invalid_server": "Enter a LibreSpeed HTTPS backend directory without credentials or parameters."
     }
   },

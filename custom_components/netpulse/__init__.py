@@ -21,6 +21,7 @@ from homeassistant.util import dt as dt_util
 
 from . import learning
 from .engine import WrongProvider, measure, stream_modes
+from .routing import WrongPath, path_identity
 
 DOMAIN = "netpulse"
 PLATFORMS = ["sensor", "button"]
@@ -51,7 +52,7 @@ def slots(cfg):
 def identity(cfg):
     return [
         cfg.get(k) for k in ("interface", "asn", "guard", "required_state", "ping_host")
-    ]
+    ] + path_identity(cfg)
 
 
 def failure_reason(exc):
@@ -165,6 +166,9 @@ class Runner(DataUpdateCoordinator):
                         self.hass, [self.cfg["guard"]], self.track
                     )
                 result = await measure(self.cfg, self.guard, diagnostic, plans)
+            except WrongPath as exc:
+                record["status"] = "skipped"
+                record["skip_reason"] = str(exc)
             except WrongProvider:
                 record["status"] = "skipped"
                 record["skip_reason"] = (

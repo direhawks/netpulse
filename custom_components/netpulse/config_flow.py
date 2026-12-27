@@ -1,6 +1,5 @@
 """One editable config entry per network path."""
 
-import ipaddress
 import socket
 
 import aiohttp
@@ -12,6 +11,7 @@ from yarl import URL
 
 from . import DOMAIN
 from .engine import detect
+from .routing import PATH_KEYS, WrongPath, ipv4
 
 
 def backend_url(raw):
@@ -73,6 +73,9 @@ def form(names, values):
             opt("server"): str,
             req("limit", 64): vol.All(vol.Coerce(int), vol.Range(min=4, max=512)),
             req("ping_host", "1.1.1.1"): str,
+            opt("source_ip"): str,
+            opt("gateway"): str,
+            opt("expected_ip"): str,
             opt("guard"): sel.EntitySelector(
                 {"domain": ["sensor", "binary_sensor", "input_boolean"]}
             ),
@@ -104,11 +107,20 @@ class Settings:
             if not cfg["name"] or cfg["interface"] not in names:
                 errors["base"] = "invalid"
             try:
-                address = ipaddress.IPv4Address(cfg["ping_host"])
-                if not address.is_global or address.is_multicast:
-                    raise ValueError
+                cfg["ping_host"] = ipv4(cfg["ping_host"])
             except ValueError:
                 errors["ping_host"] = "invalid"
+            for key in PATH_KEYS:
+                raw = cfg.get(key, "").strip()
+                if not raw:
+                    cfg.pop(key, None)
+                    continue
+                try:
+                    cfg[key] = ipv4(raw, public=key == "expected_ip")
+                except ValueError:
+                    errors[key] = "invalid"
+            if cfg.get("gateway") and not cfg.get("expected_ip"):
+                errors["expected_ip"] = "required_ip"
             if bool(cfg.get("guard")) != bool(cfg.get("required_state", "").strip()):
                 errors["base"] = "guard"
             if any(
@@ -120,7 +132,11 @@ class Settings:
             if not errors:
                 if not cfg["asn"]:
                     try:
-                        asn, org = await detect(cfg["interface"])
+                        asn, org = await detect(cfg["interface"], **{
+                            k: cfg[k] for k in PATH_KEYS if k in cfg
+                        })
+                    except WrongPath:
+                        errors["base"] = "wrong_path"
                     except (TimeoutError, OSError, aiohttp.ClientError, ValueError):
                         errors["base"] = "offline"
                     else:

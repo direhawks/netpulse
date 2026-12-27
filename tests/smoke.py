@@ -106,6 +106,37 @@ async def main():
         )
         assert "netpulse-card" in Path(route.path).read_text()
         assert hass.states.get("sensor.fiber_speed").attributes["netpulse_speed"]
+        before = dict(e.options)
+        data = dict(e.runtime_data.data)
+        ids = set(hass.states.async_entity_ids())
+        step = await flow.async_init("netpulse", context={"source": "user"})
+        star = await flow.async_configure(
+            step["flow_id"], {"interface": interface, "name": "Backup", "asn": 456}
+        )
+        await hass.async_block_till_done()
+        star = star["result"]
+        star_before = dict(star.options)
+        step = await flow.async_init("netpulse", context={"source": "user"})
+        step = await flow.async_configure(
+            step["flow_id"], {"interface": interface, "name": "VPN", "asn": 789,
+                              "ping_host": "10.0.0.1", "gateway": "192.168.1.1"}
+        )
+        assert step["errors"]["expected_ip"] == "required_ip"
+        step = await flow.async_configure(
+            step["flow_id"], {"interface": interface, "name": "VPN", "asn": 789,
+                              "ping_host": "10.0.0.1", "source_ip": "192.168.1.2",
+                              "gateway": "192.168.1.1", "expected_ip": "1.1.1.1"}
+        )
+        await hass.async_block_till_done()
+        vpn = step["result"]
+        assert vpn.options["ping_host"] == "10.0.0.1"
+        assert vpn.options["expected_ip"] == "1.1.1.1"
+        assert e.options == before and e.runtime_data.data == data
+        assert star.options == star_before
+        assert ids <= set(hass.states.async_entity_ids())
+        assert len([s for s in hass.states.async_entity_ids() if "vpn" in s]) == 17
+        await hass.config_entries.async_remove(vpn.entry_id)
+        await hass.config_entries.async_remove(star.entry_id)
         await hass.config_entries.async_remove(e.entry_id)
         await hass.async_stop()
 

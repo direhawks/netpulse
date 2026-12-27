@@ -3,6 +3,7 @@
 from statistics import median
 
 from .engine import MIB, stream_modes
+from .routing import path_identity
 
 
 def candidates(cfg, key):
@@ -17,7 +18,7 @@ def current(cfg, saved):
     """Reuse only comparable samples. Schedule and display edits are harmless."""
     signature = [cfg.get(k) for k in (
         "interface", "asn", "backend", "server", "profile", "limit", "adaptive"
-    )]
+    )] + path_identity(cfg)
     state = {"signature": signature}
     for key, mode in stream_modes(cfg).items():
         if mode == "auto" and saved.get("signature") == signature and key in saved:

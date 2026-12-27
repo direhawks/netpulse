@@ -2,6 +2,7 @@
 
 import asyncio
 import itertools
+import ipaddress
 import os
 import re
 import socket
@@ -12,6 +13,9 @@ from contextlib import closing
 from time import monotonic
 
 import aiohttp
+from yarl import URL
+
+from .routing import GatewayResolver, WrongPath, check_gateway
 
 HOST = "https://speed.cloudflare.com"
 INFO = "https://ipinfo.io/json"
@@ -21,13 +25,15 @@ class WrongProvider(Exception):
     """The selected link is using another provider."""
 
 
-def bound_socket(interface, info):
+def bound_socket(interface, info, source_ip=None):
     family, kind, proto, *_ = info
     sock = socket.socket(family, kind, proto)
     try:
         sock.setsockopt(
             socket.SOL_SOCKET, socket.SO_BINDTODEVICE, interface.encode() + b"\0"
         )
+        if source_ip:
+            sock.bind((source_ip, 0))
         sock.setblocking(False)
         return sock
     except BaseException:
@@ -35,11 +41,12 @@ def bound_socket(interface, info):
         raise
 
 
-def session(interface, streams=4):
+def session(interface, streams=4, *, source_ip=None, gateway=None):
     connector = aiohttp.TCPConnector(
         family=socket.AF_INET,
         limit=streams,
-        socket_factory=lambda info: bound_socket(interface, info),
+        socket_factory=lambda info: bound_socket(interface, info, source_ip),
+        **({"resolver": GatewayResolver(interface, source_ip, gateway)} if gateway else {}),
     )
     return aiohttp.ClientSession(
         connector=connector,
@@ -79,13 +86,33 @@ async def provider(client):
                 raise
 
 
-async def detect(interface):
-    async with session(interface) as client:
+async def public_identity(client, expected_ip):
+    """Strict check: obtain IP and ASN together, using the same bound session."""
+    async with client.get(
+        INFO, allow_redirects=False, timeout=aiohttp.ClientTimeout(total=9)
+    ) as resp:
+        if resp.status != 200:
+            raise aiohttp.ClientResponseError(
+                resp.request_info, resp.history, status=resp.status
+            )
+        info = await resp.json(content_type=None)
+        if not isinstance(info, dict) or info.get("ip") != expected_ip:
+            raise WrongPath("Public IP mismatch")
+        match = re.fullmatch(r"AS(\d+) +(.+)", str(info.get("org")).strip())
+        if not match:
+            raise ValueError("Invalid network identity")
+        return int(match[1]), match[2]
+
+
+async def detect(interface, *, source_ip=None, gateway=None, expected_ip=None):
+    async with session(interface, source_ip=source_ip, gateway=gateway) as client:
+        if expected_ip:
+            return await public_identity(client, expected_ip)
         return await provider(client)
 
 
-async def verify(client, expected, diagnostic=None):
-    asn, org = await provider(client)
+async def verify(client, expected, diagnostic=None, *, expected_ip=None):
+    asn, org = await (public_identity(client, expected_ip) if expected_ip else provider(client))
     if diagnostic is not None:
         diagnostic.update(detected_asn=asn, detected_provider=org[:150])
     if asn != expected:
@@ -261,11 +288,11 @@ def request(seq, token):
     return packet[:2] + struct.pack("!H", 65535 - value) + packet[4:]
 
 
-def sample(interface, host, kind):
+def sample(interface, host, kind, source_ip=None):
     """Run in a worker. Linux datagrams omit the IPv4 header, raw replies include it."""
     times = []
     with closing(
-        bound_socket(interface, (socket.AF_INET, kind, socket.IPPROTO_ICMP))
+        bound_socket(interface, (socket.AF_INET, kind, socket.IPPROTO_ICMP), source_ip)
     ) as sock:
         token = os.urandom(12)
         for seq in range(10):
@@ -302,14 +329,16 @@ def statistics_for(times):
     }
 
 
-async def probes(interface, host):
+async def probes(interface, host, source_ip=None):
     errors = []
     for kind, method in (
         (socket.SOCK_DGRAM, "icmp_dgram"),
         (socket.SOCK_RAW, "icmp_raw"),
     ):
         try:
-            times = await asyncio.to_thread(sample, interface, host, kind)
+            times = await asyncio.to_thread(
+                sample, interface, host, kind, *([source_ip] if source_ip else [])
+            )
         except OSError as err:
             errors.append(f"{method}: {err}")
             continue
@@ -336,14 +365,45 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
     capacity = max(16 if mode == "auto" else int(mode) for mode in modes.values())
     adaptive = cfg.get("adaptive", True)
     server = cfg["server"] if cfg.get("backend") == "librespeed" else None
+    source_ip = cfg.get("source_ip")
+    gateway = cfg.get("gateway")
+    expected_ip = cfg.get("expected_ip")
+    route = {key: value for key, value in (
+        ("source_ip", source_ip), ("gateway", gateway)
+    ) if value}
+
+    async def verify_path(client):
+        if not expected_ip:
+            return await verify(client, cfg["asn"], diagnostic)
+        # Fresh connection avoids verifying a pooled IPinfo connection after a route change.
+        async with session(interface, **route) as check:
+            return await verify(check, cfg["asn"], diagnostic, expected_ip=expected_ip)
+
+    async def gateway_literal():
+        # aiohttp skips resolution for literal IPv4 hosts.
+        if gateway and server:
+            host = URL(server).host
+            try:
+                address = ipaddress.IPv4Address(host)
+            except ValueError:
+                return
+            await asyncio.to_thread(check_gateway, interface, str(address), source_ip, gateway)
+
     guard()
-    async with asyncio.timeout(165), session(interface, capacity) as client:
+    async with asyncio.timeout(165), session(interface, capacity, **route) as client:
         diagnostic["stage"] = "provider"
-        org = await verify(client, cfg["asn"], diagnostic)
+        org = await verify_path(client)
         diagnostic["stage"] = "ping"
-        result = await probes(interface, cfg["ping_host"])
+        result = await probes(interface, cfg["ping_host"], *([source_ip] if source_ip else []))
         warm = 0
         for key in ("download", "upload"):
+            guard()
+            if key == "upload" and expected_ip:
+                diagnostic["stage"] = "provider_recheck"
+                await verify_path(client)
+            if gateway:
+                diagnostic["stage"] = "route"
+                await gateway_literal()
             guard()
             upload = key == "upload"
             mode = modes[key]
@@ -381,7 +441,7 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
             )
         guard()
         diagnostic["stage"] = "provider_recheck"
-        await verify(client, cfg["asn"], diagnostic)
+        await verify_path(client)
         guard()
         return dict(
             result,
