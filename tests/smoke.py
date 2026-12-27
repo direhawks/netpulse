@@ -50,12 +50,14 @@ async def main():
         )
         await hass.async_block_till_done()
         e = step["result"]
-        assert len([s for s in hass.states.async_entity_ids() if "fiber" in s]) == 14
+        assert len([s for s in hass.states.async_entity_ids() if "fiber" in s]) == 17
         with patch(
             "custom_components.netpulse.measure",
             AsyncMock(
                 return_value={
                     "download": 500,
+                    "download_streams": 4,
+                    "upload_streams": 4,
                     "upload": 90,
                     "ping": 6,
                     "jitter": 2,
@@ -87,6 +89,10 @@ async def main():
         assert e.options["server"] == "https://example.org/backend"
         assert e.options["streams"] == "8" and e.options["profile"] == "precise"
         assert hass.states.get("sensor.fiber_test_duration").state == "4.5"
+        assert e.runtime_data.data["result"]["download"] == 500
+        assert hass.states.get("sensor.fiber_download_streams").state == "4"
+        assert hass.states.get("sensor.fiber_upload_streams").attributes["phase"] == "learning"
+        await hass.services.async_call("button", "press", {"entity_id": "button.fiber_reset_calibration"}, blocking=True)
         assert e.runtime_data.data["result"]["download"] == 500
         hass.http.async_register_static_paths.assert_awaited_once()
         (route,) = hass.http.async_register_static_paths.await_args.args[0]

@@ -138,6 +138,8 @@
           "skipped": "Skipped"
         }
       },
+      "download_streams": {"name": "Download streams"},
+      "upload_streams": {"name": "Upload streams"},
       "last_error": {
         "name": "Last error"
       },
@@ -152,6 +154,7 @@
       }
     },
     "button": {
+      "reset_learning": {"name": "Reset calibration"},
       "run": {
         "name": "Run test"
       }

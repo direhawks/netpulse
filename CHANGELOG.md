@@ -1,3 +1,11 @@
+## NetPulse 1.4.0
+
+- Auto learns independently per connection and direction from regular successful tests. Manual counts stay unchanged.
+- Reuse learned counts without repeating calibration traffic. Relearn after three sustained drops.
+- See actual stream counts, progress and next choice, or reset calibration per connection without deleting readings.
+
+Update through HACS and restart Home Assistant. Learning starts with the next Auto test.
+
 ## NetPulse 1.3.2
 
 - Select download and upload parallelism independently or calibrate either direction with Auto. Existing stream counts are preserved.
