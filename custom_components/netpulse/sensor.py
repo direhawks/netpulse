@@ -75,7 +75,8 @@ class Reading(NetEntity, SensorEntity):
         if self.key == "details":
             ping = result["ping"]
             latency = f"{ping:.0f} ms" if ping is not None else "— ms"
-            mark = "⚠ " if data["status"] in ("failed", "skipped") else ""
+            degraded = result.get("download_degraded") or result.get("upload_degraded")
+            mark = "⚠ " if degraded or data["status"] in ("failed", "skipped") else ""
             return f"{mark}{latency} · {dt_util.as_local(when):%d/%m %H:%M}"
         return result.get(self.key)
 
@@ -109,7 +110,8 @@ class Reading(NetEntity, SensorEntity):
             return {
                 k: v
                 for k, v in (d.get("result") or {}).items()
-                if k.endswith(("_bytes", "_seconds", "_streams"))
+                if k.endswith(("_bytes", "_seconds", "_streams", "_intervals_mbps",
+                               "_degraded", "_retries", "_timeouts", "_disconnects"))
                 or k in ("profile", "test_server", "adaptive", "download_fallback")
             }
         if self.key in ("ping", "jitter", "loss", "status"):

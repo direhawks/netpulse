@@ -33,3 +33,5 @@ Open the connection's **Last error** sensor for the last failure stage, UTC time
 
 ### Learning Auto
 Choose Auto independently for download or upload. NetPulse compares regular successful tests over time and relearns after sustained drops. Check **Download streams** and **Upload streams** on the device. **Reset calibration** clears only this connection’s learning. [Learning rules and data usage](docs/integration.md#learning-in-auto).
+
+VPN exit checks support both public IPv4 and dynamic DNS names. See [VPN checks and timing diagnostics](docs/integration.md#vpn-and-private-ping-targets).

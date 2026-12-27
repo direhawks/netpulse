@@ -70,3 +70,41 @@ class GatewayResolver(ThreadedResolver):
                 self.source_ip, self.gateway,
             )
         return addresses
+
+
+def exit_target(raw):
+    """Accept an exact public IPv4 or an ASCII DNS hostname, never a URL."""
+    name = raw.strip().lower()
+    try:
+        return ipv4(name, public=True)
+    except ValueError:
+        pass
+    name = name.removesuffix(".")
+    labels = name.split(".")
+    if (not name.isascii() or len(name) > 253 or len(labels) < 2
+            or not any(c.isalpha() for c in labels[-1])
+            or any(not 1 <= len(label) <= 63 or label.startswith("-")
+                   or label.endswith("-") or not label.replace("-", "").isalnum()
+                   for label in labels)):
+        raise ValueError("Invalid public IPv4 or DNS name")
+    return name
+
+
+async def resolve_exit(raw):
+    """Pin one unambiguous exit for this run, including all rechecks."""
+    name = exit_target(raw)
+    try:
+        return ipv4(name, public=True)
+    except ValueError:
+        pass
+    try:
+        async with asyncio.timeout(5):
+            answers = await asyncio.get_running_loop().getaddrinfo(
+                name + ".", None, family=socket.AF_INET, type=socket.SOCK_STREAM
+            )
+        addresses = {ipv4(item[4][0], public=True) for item in answers}
+    except (OSError, TimeoutError, ValueError) as exc:
+        raise WrongPath("Cannot resolve public VPN IPv4") from exc
+    if len(addresses) != 1:
+        raise WrongPath("Expected one public VPN IPv4")
+    return addresses.pop()
