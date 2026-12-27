@@ -7,7 +7,8 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import speeds
+from . import learning, speeds
+from .engine import stream_modes
 from .entity import NetEntity
 
 UNITS = {
@@ -19,7 +20,8 @@ UNITS = {
     "duration": "s",
     "data_used": "MB",
 }
-KEYS = [*UNITS, "summary", "details", "last_test", "status", "provider", "last_error"]
+KEYS = [*UNITS, "summary", "details", "last_test", "status", "provider", "last_error",
+        "download_streams", "upload_streams"]
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -34,6 +36,8 @@ class Reading(NetEntity, SensorEntity):
         self.key = key
         if key == "last_error":
             self._attr_icon = "mdi:alert-circle-outline"
+        if key.endswith("_streams"):
+            self._attr_icon = "mdi:lan-connect"
         if key in UNITS:
             self._attr_native_unit_of_measurement = UNITS[key]
             self._attr_state_class = SensorStateClass.MEASUREMENT
@@ -78,6 +82,22 @@ class Reading(NetEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         d = self.coordinator.data
+        if self.key.endswith("_streams"):
+            key = self.key.removesuffix("_streams")
+            cfg = self.coordinator.cfg
+            mode = stream_modes(cfg)[key]
+            state = d.get("learning", {})
+            history = state.get(key, {})
+            manual = mode != "auto"
+            return {
+                "mode": mode,
+                "phase": ("manual" if manual else "recalibrating"
+                          if history.get("recalibrate") else "learned"
+                          if "selected" in history else "learning"),
+                "next_streams": int(mode) if manual else learning.planned(cfg, state, key),
+                "samples_per_count": {n: len(v) for n, v in history.get("samples", {}).items()},
+                "consecutive_drops": history.get("drops", 0),
+            }
         if self.key in ("last_error", "details", "status"):
             error = d.get("last_error", {})
             if self.key == "last_error":

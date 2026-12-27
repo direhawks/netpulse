@@ -19,7 +19,8 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
-from .engine import WrongProvider, measure
+from . import learning
+from .engine import WrongProvider, measure, stream_modes
 
 DOMAIN = "netpulse"
 PLATFORMS = ["sensor", "button"]
@@ -88,6 +89,7 @@ class Runner(DataUpdateCoordinator):
         if saved.get("identity") != identity(self.cfg):
             saved = {"identity": identity(self.cfg), "status": "idle"}
             await self.store.async_save(saved)
+        saved["learning"] = learning.current(self.cfg, saved.get("learning", {}))
         self.async_set_updated_data(saved)
         if self.cfg["enabled"]:
             hours, minute, second = slots(self.cfg)
@@ -128,12 +130,26 @@ class Runner(DataUpdateCoordinator):
         finally:
             self.task = None
 
+    async def reset_learning(self):
+        async with self.lock:
+            if self.closed:
+                return
+            record = dict(self.data, learning=learning.current(self.cfg, {}))
+            await self.store.async_save(record)
+            self.async_set_updated_data(record)
+
     async def execute(self, stamp):
         record = dict(self.data)
         if stamp:
             record["slot"] = stamp
         self.async_set_updated_data(dict(record, status="queued"))
         async with self.lock:
+            state = learning.current(self.cfg, self.data.get("learning", {}))
+            record["learning"] = state
+            plans = {
+                k: learning.planned(self.cfg, state, k)
+                for k, mode in stream_modes(self.cfg).items() if mode == "auto"
+            }
             self.changed = False
             self.async_set_updated_data(dict(record, status="testing"))
             diagnostic = {
@@ -148,7 +164,7 @@ class Runner(DataUpdateCoordinator):
                     remove = async_track_state_change_event(
                         self.hass, [self.cfg["guard"]], self.track
                     )
-                result = await measure(self.cfg, self.guard, diagnostic)
+                result = await measure(self.cfg, self.guard, diagnostic, plans)
             except WrongProvider:
                 record["status"] = "skipped"
                 record["skip_reason"] = (
@@ -170,6 +186,7 @@ class Runner(DataUpdateCoordinator):
                                 diagnostic["reason"])
             else:
                 record.update(
+                    learning=learning.update(self.cfg, state, result),
                     status="ok", error_active=False, result=result,
                     when=dt_util.utcnow().isoformat()
                 )

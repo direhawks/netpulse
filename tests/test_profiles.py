@@ -168,3 +168,19 @@ class Profiles(IsolatedAsyncioTestCase):
             side_effect=aiohttp.ClientResponseError(None, (), status=403)
         )), self.assertRaises(aiohttp.ClientResponseError):
             await engine.throughput(None, False, 128)
+
+    async def test_learned_counts_skip_extra_transfers(self):
+        cfg = dict(interface="eth0", asn=123, limit=64, ping_host="1.1.1.1",
+                   streams="auto", upload_streams="auto")
+        with (
+            patch.object(engine, "session"),
+            patch.object(engine, "verify", AsyncMock(return_value="ISP")),
+            patch.object(engine, "probes", AsyncMock(return_value={})),
+            patch.object(engine, "transfer", AsyncMock()),
+            patch.object(engine, "calibrate", AsyncMock()) as calibration,
+        ):
+            result = await engine.measure(cfg, lambda: None, plans={"download": 16, "upload": 8})
+        calibration.assert_not_awaited()
+        self.assertEqual(result["download_streams"], 16)
+        self.assertEqual(result["upload_streams"], 8)
+        self.assertEqual(result["warmup_bytes"], 2400000)

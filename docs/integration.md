@@ -48,7 +48,15 @@ Select **Configure** for each connection. Existing entries default to Normal, 4 
 
 Each direction stops scheduling work when its window or shared MB budget is reached. Outstanding requests finish first. A larger window cannot extend a test that has exhausted the budget. The Precise profile favors longer samples and does not guarantee a particular accuracy. Choose auto, 4, 8, 12 or 16 streams independently for download and upload. Older entries keep their shared count until edited. Higher concurrency may increase CPU use. Adaptive mode sizes the next request from each stream's last speed. Fixed mode uses up to 2 MB per block. Uploads share an immutable 256 KiB buffer.
 
-Auto compares warmed batches on each run and selects the smallest count within 5% of the fastest sample. This is a short estimate. Calibration counts toward data used and is outside the measurement budget, like warm-up. It adds up to 16 MB per direction on Cloudflare. LibreSpeed downloads use whole MiB and skip candidate batches larger than the budget (up to 40 MiB extra). Inspect actual stream counts in Test duration attributes.
+### Learning in Auto
+
+Each connection learns download and upload independently. A short calibration seeds the first run. Subsequent successful tests rotate through eligible counts (4, 8, 12, 16), without extra full tests. After three samples per count, Auto chooses the lowest count within 5% of the best median. With all four choices this takes 12 successful runs. During learning, results may vary as concurrency changes. Speeds are always measured directly.
+
+The baseline is the median of up to seven recent accepted speeds at the selected count. Three consecutive successful measurements more than 20% below it trigger a fresh start in that direction on the next run. Failed and skipped tests do not train. Changing server, profile, budget or adaptive sizing starts fresh. Switching a direction to manual clears its learning. Schedule edits and restarts preserve progress.
+
+Download streams and Upload streams show the last successful test. Attributes show phase, samples per count during learning, consecutive drops and next count (empty before calibration). Reset calibration clears only this connection's learning after any active test. Last readings and settings stay intact.
+
+Short calibration adds up to 16 MB per direction on Cloudflare. LibreSpeed downloads use whole MiB and skip candidate batches larger than the budget (up to 40 MiB extra). Warm-up and calibration count toward data used outside the measurement budget.
 
 Adaptive Cloudflare downloads cap requests at 8 MB. If a larger-than-initial block returns HTTP 403, the remaining work uses the initial size of at most 2 MB. Another 403 on a small block stops the test. Test duration reports download_fallback when recovery was needed.
 

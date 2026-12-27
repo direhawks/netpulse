@@ -138,6 +138,8 @@
           "skipped": "Sprunget over"
         }
       },
+      "download_streams": {"name": "Downloadforbindelser"},
+      "upload_streams": {"name": "Uploadforbindelser"},
       "last_error": {
         "name": "Seneste fejl"
       },
@@ -152,6 +154,7 @@
       }
     },
     "button": {
+      "reset_learning": {"name": "Nulstil kalibrering"},
       "run": {
         "name": "Kør test"
       }

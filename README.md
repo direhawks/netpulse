@@ -30,3 +30,6 @@ Opdater via HACS, genstart Home Assistant og genindlæs siden. Vælg **Rediger d
 
 ### Troubleshooting
 Open the connection's **Last error** sensor for the last failure stage, UTC timestamp, interface, expected and detected ASN, provider (when available), HTTP status and timeout flag. After a successful run the state returns to OK. The previous failure remains in its attributes. **Test status** and **Test details** show current failure attributes only. A skipped test reports its guard or provider mismatch separately. No log-level changes are needed.
+
+### Learning Auto
+Choose Auto independently for download or upload. NetPulse compares regular successful tests over time and relearns after sustained drops. Check **Download streams** and **Upload streams** on the device. **Reset calibration** clears only this connection’s learning. [Learning rules and data usage](docs/integration.md#learning-in-auto).

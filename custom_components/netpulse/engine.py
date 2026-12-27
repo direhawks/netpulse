@@ -325,7 +325,7 @@ async def probes(interface, host):
     }
 
 
-async def measure(cfg, guard, diagnostic=None):
+async def measure(cfg, guard, diagnostic=None, plans=None):
     if diagnostic is None:
         diagnostic = {}
     diagnostic["stage"] = "guard"
@@ -347,7 +347,8 @@ async def measure(cfg, guard, diagnostic=None):
             guard()
             upload = key == "upload"
             mode = modes[key]
-            streams = 16 if mode == "auto" else int(mode)
+            choice = (plans or {}).get(key) if mode == "auto" else int(mode)
+            streams = choice or 16
             count = streams
             size = PROFILES[profile][1]
             if server and not upload:
@@ -358,7 +359,7 @@ async def measure(cfg, guard, diagnostic=None):
                 *(transfer(client, upload, size, server) for _ in range(count))
             )
             warm += size * count
-            if mode == "auto":
+            if choice is None:
                 diagnostic["stage"] = key + "_calibration"
                 streams, used = await calibrate(
                     client, upload, size, server, guard, cfg["limit"] * 1_000_000
