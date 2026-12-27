@@ -11,7 +11,7 @@ from yarl import URL
 
 from . import DOMAIN
 from .engine import detect
-from .routing import PATH_KEYS, WrongPath, ipv4
+from .routing import PATH_KEYS, WrongPath, exit_target, ipv4
 
 
 def backend_url(raw):
@@ -116,7 +116,7 @@ class Settings:
                     cfg.pop(key, None)
                     continue
                 try:
-                    cfg[key] = ipv4(raw, public=key == "expected_ip")
+                    cfg[key] = exit_target(raw) if key == "expected_ip" else ipv4(raw)
                 except ValueError:
                     errors[key] = "invalid"
             if cfg.get("gateway") and not cfg.get("expected_ip"):

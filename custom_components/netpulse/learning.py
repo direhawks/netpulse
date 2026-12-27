@@ -43,7 +43,7 @@ def planned(cfg, state, key):
 def update(cfg, state, result):
     updated = current(cfg, state)
     for key, mode in stream_modes(cfg).items():
-        if mode != "auto" or key + "_streams" not in result:
+        if result.get(key + "_degraded") or mode != "auto" or key + "_streams" not in result:
             continue
         history = updated.get(key, {})
         speed = result[key]

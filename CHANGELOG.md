@@ -1,3 +1,9 @@
+## NetPulse 1.5.1
+
+- Accept a public IPv4 or dynamic DNS hostname for VPN exit checks. Each run pins one public IPv4 for all three checks.
+- Track confirmed payload by second, expose response wait and retry diagnostics, and flag degraded readings. One isolated transport failure may be tolerated with enough confirmed data.
+- Keep existing entities, schedules and fixed IPs. No system routes are modified.
+
 ## NetPulse 1.5.0
 
 - Private IPv4 ping targets, including routers reachable over a VPN.

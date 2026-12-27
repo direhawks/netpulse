@@ -15,7 +15,7 @@ from time import monotonic
 import aiohttp
 from yarl import URL
 
-from .routing import GatewayResolver, WrongPath, check_gateway
+from .routing import GatewayResolver, WrongPath, check_gateway, resolve_exit
 
 HOST = "https://speed.cloudflare.com"
 INFO = "https://ipinfo.io/json"
@@ -107,7 +107,7 @@ async def public_identity(client, expected_ip):
 async def detect(interface, *, source_ip=None, gateway=None, expected_ip=None):
     async with session(interface, source_ip=source_ip, gateway=gateway) as client:
         if expected_ip:
-            return await public_identity(client, expected_ip)
+            return await public_identity(client, await resolve_exit(expected_ip))
         return await provider(client)
 
 
@@ -139,13 +139,17 @@ async def transfer(client, upload, size, server=None):
     else:
         url = HOST + ("/__up" if upload else f"/__down?bytes={size}")
     sent = 0
+    submitted = None
 
     async def body():
-        nonlocal sent
+        nonlocal sent, submitted
         while sent < size:
             chunk = BLOCK[: size - sent]
             sent += len(chunk)
             yield chunk
+            # Local writer progress is not a remote TCP acknowledgement.
+            if sent == size:
+                submitted = monotonic()
 
     kw = (
         {
@@ -161,6 +165,7 @@ async def transfer(client, upload, size, server=None):
     async with client.request(
         "POST" if upload else "GET", url, allow_redirects=False, **kw
     ) as resp:
+        headers_at = monotonic()
         if not 200 <= resp.status < 300:
             raise aiohttp.ClientResponseError(
                 resp.request_info, resp.history, status=resp.status
@@ -174,6 +179,9 @@ async def transfer(client, upload, size, server=None):
                 raise ValueError("Unexpected payload")
         if not upload and count != size:
             raise ValueError("Incomplete download")
+        if upload and submitted is not None:
+            return max(0.0, headers_at - submitted)
+        return None
 
 
 async def parallel(*jobs):
@@ -236,10 +244,16 @@ async def throughput(
     if adaptive:
         ceiling = min(ceiling, max(initial, remaining // (streams * 3)))
     floor = max(unit, 125000)
+    budget = remaining
+    buckets = [0] * window
+    retries = timeouts = disconnects = completed = 0
+    failed = None
+    max_wait = 0.0
     start = monotonic()
 
     async def stream():
-        nonlocal remaining, ceiling
+        nonlocal remaining, ceiling, failed, retries, timeouts, disconnects
+        nonlocal completed, max_wait
         total = 0
         size = initial
         while remaining and monotonic() - start < window:
@@ -249,7 +263,22 @@ async def throughput(
             remaining -= n
             before = monotonic()
             try:
-                await transfer(client, upload, n, server)
+                wait = await transfer(client, upload, n, server)
+            except (TimeoutError, aiohttp.ServerDisconnectedError, ConnectionResetError) as exc:
+                # A failed block may have consumed its entire reservation. A
+                # replacement must use fresh budget and pass the guard again.
+                if failed is not None:
+                    raise
+                failed = exc
+                if isinstance(exc, TimeoutError):
+                    timeouts += 1
+                else:
+                    disconnects += 1
+                if remaining and monotonic() - start < window:
+                    retries += 1
+                    size = initial
+                    continue
+                break
             except aiohttp.ClientResponseError as exc:
                 if exc.status != 403 or server or upload or not adaptive or n <= initial:
                     raise
@@ -260,6 +289,12 @@ async def throughput(
                 if stats is not None:
                     stats["download_fallback"] = "HTTP 403"
                 continue
+            completed += 1
+            second = int(monotonic() - start)
+            if second < window:
+                buckets[second] += n
+            if isinstance(wait, float):
+                max_wait = max(max_wait, wait)
             total += n
             if adaptive:
                 size = max(
@@ -270,14 +305,36 @@ async def throughput(
 
     total = sum(await parallel(*(stream() for _ in range(streams))))
     elapsed = monotonic() - start
+    # Only use a fixed window when nearly all attempted payload was
+    # confirmed in it. Never count unconfirmed bytes or drop idle seconds.
+    attempted = budget - remaining
+    in_window = sum(buckets)
+    sufficient = completed >= 8 and total * 10 >= attempted * 9
+    if failed is not None and not sufficient:
+        raise failed
     if not total or elapsed <= 0:
         raise ValueError("No data")
+    # Normal requests scheduled just before the deadline need time to drain.
+    bounded = (elapsed >= window + 2 and sufficient
+               and in_window * 10 >= attempted * 9)
+    measured, seconds = (in_window, window) if bounded else (total, elapsed)
     if stats is not None:
         key = "upload" if upload else "download"
         stats[key + "_bytes"] = total
         stats[key + "_seconds"] = round(elapsed, 3)
         stats[key + "_streams"] = streams
-    return round(total * 8 / elapsed / 1000000, 2)
+        stats[key + "_measured_bytes"] = measured
+        stats[key + "_measured_seconds"] = round(seconds, 3)
+        stats[key + "_intervals_mbps"] = [
+            round(n * 8 / 1e6, 3) for n in buckets[:int(elapsed)]
+        ]
+        stats[key + "_timeouts"] = timeouts
+        stats[key + "_disconnects"] = disconnects
+        stats[key + "_retries"] = retries
+        stats[key + "_degraded"] = failed is not None or bounded
+        if upload:
+            stats["upload_max_response_wait_seconds"] = round(max_wait, 3)
+    return round(measured * 8 / seconds / 1000000, 2)
 
 
 def request(seq, token):
@@ -392,6 +449,9 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
     guard()
     async with asyncio.timeout(165), session(interface, capacity, **route) as client:
         diagnostic["stage"] = "provider"
+        if expected_ip:
+            expected_ip = await resolve_exit(expected_ip)
+            guard()
         org = await verify_path(client)
         diagnostic["stage"] = "ping"
         result = await probes(interface, cfg["ping_host"], *([source_ip] if source_ip else []))
