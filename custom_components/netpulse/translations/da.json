@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Forbindelse",
-        "description": "NetPulse bruger IPinfo og den valgte testserver. Vælg ASN 0 ved skift af udbyder. Vælg kun en kontrolsensor, hvis forbindelsen skal have en bestemt tilstand før test.",
+        "description": "NetPulse bruger IPinfo og den valgte testserver. Vælg ASN 0 ved skift af udbyder. Vælg kun en kontrolsensor, hvis forbindelsen skal have en bestemt tilstand før test. For VPN: vælg tunnelinterface eller en lokal kilde-IP med en eksisterende VPN-rute. Gateway kontrollerer næste hop, men ændrer ikke routing. Angiv VPN-forbindelsens offentlige IP for ekstra kontrol.",
         "data": {
           "name": "Navn",
           "interface": "Netværksinterface",
@@ -12,7 +12,10 @@
           "start": "Starttid, lokal tid",
           "hours": "Interval i timer",
           "limit": "Maks. MB pr. retning, ekskl. opvarmning",
-          "ping_host": "Pingmål (offentlig IPv4)",
+          "ping_host": "Pingmål (offentlig eller privat IPv4)",
+          "source_ip": "Lokal kilde-IP (valgfri IPv4)",
+          "gateway": "Forventet lokal gateway (valgfri IPv4)",
+          "expected_ip": "Forventet offentlig IPv4 (VPN-kontrol)",
           "guard": "Kontrolsensor (valgfri)",
           "required_state": "Krævet rå tilstand",
           "notify": "Script ved gennemført test",
@@ -26,7 +29,7 @@
       },
       "reconfigure": {
         "title": "Forbindelse",
-        "description": "NetPulse bruger IPinfo og den valgte testserver. Vælg ASN 0 ved skift af udbyder. Vælg kun en kontrolsensor, hvis forbindelsen skal have en bestemt tilstand før test.",
+        "description": "NetPulse bruger IPinfo og den valgte testserver. Vælg ASN 0 ved skift af udbyder. Vælg kun en kontrolsensor, hvis forbindelsen skal have en bestemt tilstand før test. For VPN: vælg tunnelinterface eller en lokal kilde-IP med en eksisterende VPN-rute. Gateway kontrollerer næste hop, men ændrer ikke routing. Angiv VPN-forbindelsens offentlige IP for ekstra kontrol.",
         "data": {
           "name": "Navn",
           "interface": "Netværksinterface",
@@ -35,7 +38,10 @@
           "start": "Starttid, lokal tid",
           "hours": "Interval i timer",
           "limit": "Maks. MB pr. retning, ekskl. opvarmning",
-          "ping_host": "Pingmål (offentlig IPv4)",
+          "ping_host": "Pingmål (offentlig eller privat IPv4)",
+          "source_ip": "Lokal kilde-IP (valgfri IPv4)",
+          "gateway": "Forventet lokal gateway (valgfri IPv4)",
+          "expected_ip": "Forventet offentlig IPv4 (VPN-kontrol)",
           "guard": "Kontrolsensor (valgfri)",
           "required_state": "Krævet rå tilstand",
           "notify": "Script ved gennemført test",
@@ -57,6 +63,8 @@
       "guard": "Udfyld både sensor og tilstand.",
       "invalid": "Kontrollér navn, interface og IPv4-adresse.",
       "duplicate": "Navnet er i brug.",
+      "required_ip": "Angiv forventet offentlig IP ved gatewaykontrol.",
+      "wrong_path": "Forkert offentlig IP eller gateway. Kontrollér VPN-ruten.",
       "invalid_server": "Angiv en HTTPS-adresse til LibreSpeed-backend uden login eller parametre."
     },
     "abort": {
@@ -67,7 +75,7 @@
     "step": {
       "init": {
         "title": "Forbindelse",
-        "description": "NetPulse bruger IPinfo og den valgte testserver. Vælg ASN 0 ved skift af udbyder. Vælg kun en kontrolsensor, hvis forbindelsen skal have en bestemt tilstand før test.",
+        "description": "NetPulse bruger IPinfo og den valgte testserver. Vælg ASN 0 ved skift af udbyder. Vælg kun en kontrolsensor, hvis forbindelsen skal have en bestemt tilstand før test. For VPN: vælg tunnelinterface eller en lokal kilde-IP med en eksisterende VPN-rute. Gateway kontrollerer næste hop, men ændrer ikke routing. Angiv VPN-forbindelsens offentlige IP for ekstra kontrol.",
         "data": {
           "name": "Navn",
           "interface": "Netværksinterface",
@@ -76,7 +84,10 @@
           "start": "Starttid, lokal tid",
           "hours": "Interval i timer",
           "limit": "Maks. MB pr. retning, ekskl. opvarmning",
-          "ping_host": "Pingmål (offentlig IPv4)",
+          "ping_host": "Pingmål (offentlig eller privat IPv4)",
+          "source_ip": "Lokal kilde-IP (valgfri IPv4)",
+          "gateway": "Forventet lokal gateway (valgfri IPv4)",
+          "expected_ip": "Forventet offentlig IPv4 (VPN-kontrol)",
           "guard": "Kontrolsensor (valgfri)",
           "required_state": "Krævet rå tilstand",
           "notify": "Script ved gennemført test",
@@ -98,6 +109,8 @@
       "guard": "Udfyld både sensor og tilstand.",
       "invalid": "Kontrollér navn, interface og IPv4-adresse.",
       "duplicate": "Navnet er i brug.",
+      "required_ip": "Angiv forventet offentlig IP ved gatewaykontrol.",
+      "wrong_path": "Forkert offentlig IP eller gateway. Kontrollér VPN-ruten.",
       "invalid_server": "Angiv en HTTPS-adresse til LibreSpeed-backend uden login eller parametre."
     }
   },

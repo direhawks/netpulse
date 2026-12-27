@@ -1,3 +1,12 @@
+## NetPulse 1.5.0
+
+- Private IPv4 ping targets, including routers reachable over a VPN.
+- Optional per-connection local source IPv4 binding for TCP and ICMP, expected local next-hop gateway checks and exact public exit IP verification.
+- Strict exit-IP checks before, between and after throughput directions; mismatches skip the test and preserve successful readings.
+- Existing entries, entity IDs, schedules, readings, learned stream counts and dashboard configuration stay unchanged. No host routing changes.
+
+VPN paths must already be configured on the host/router. See the [integration guide](docs/integration.md#vpn-and-private-ping-targets). Update through HACS and restart Home Assistant.
+
 ## NetPulse 1.4.0
 
 - Auto learns independently per connection and direction from regular successful tests. Manual counts stay unchanged.
