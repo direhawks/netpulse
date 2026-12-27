@@ -148,7 +148,8 @@ async def transfer(client, upload, size, server=None):
             sent += len(chunk)
             yield chunk
             # Local writer progress is not a remote TCP acknowledgement.
-            submitted = monotonic()
+            if sent == size:
+                submitted = monotonic()
 
     kw = (
         {
@@ -269,8 +270,10 @@ async def throughput(
                 if failed is not None:
                     raise
                 failed = exc
-                timeouts += int(isinstance(exc, TimeoutError))
-                disconnects += int(not timeouts)
+                if isinstance(exc, TimeoutError):
+                    timeouts += 1
+                else:
+                    disconnects += 1
                 if remaining and monotonic() - start < window:
                     retries += 1
                     size = initial
@@ -311,7 +314,9 @@ async def throughput(
         raise failed
     if not total or elapsed <= 0:
         raise ValueError("No data")
-    bounded = elapsed > window and sufficient and in_window * 10 >= attempted * 9
+    # Normal requests scheduled just before the deadline need time to drain.
+    bounded = (elapsed >= window + 2 and sufficient
+               and in_window * 10 >= attempted * 9)
     measured, seconds = (in_window, window) if bounded else (total, elapsed)
     if stats is not None:
         key = "upload" if upload else "download"

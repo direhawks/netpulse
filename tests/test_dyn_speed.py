@@ -93,3 +93,18 @@ class Samples(IsolatedAsyncioTestCase):
         self.assertEqual(stats["upload_bytes"], 20000000)
         self.assertEqual(stats["upload_measured_bytes"], 18000000)
         self.assertTrue(stats["upload_degraded"])
+
+    async def test_normal_drain_preserves_learning(self):
+        now = 0
+
+        async def send(*args):
+            nonlocal now
+            now += 0.3125
+
+        stats = {}
+        with patch.object(engine, "monotonic", lambda: now), patch.object(engine, "transfer", send):
+            speed = await engine.throughput(None, True, 20, streams=1,
+                                            adaptive=False, stats=stats, profile="quick")
+        self.assertEqual(speed, 51.2)
+        self.assertFalse(stats["upload_degraded"])
+        self.assertEqual(stats["upload_measured_bytes"], 20000000)
