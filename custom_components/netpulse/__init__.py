@@ -19,7 +19,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
-from . import librespeed, quota
+from . import cli, librespeed, quota
 from .engine import WrongProvider, measure
 from .routing import WrongPath, path_identity
 
@@ -57,6 +57,8 @@ def identity(cfg):
 
 def failure_reason(exc):
     """Never expose arbitrary exception text, URLs, headers or credentials."""
+    if isinstance(exc, cli.CLIError):
+        return str(exc)
     if isinstance(exc, aiohttp.ClientResponseError):
         if exc.status == 429:
             return "HTTP 429 · Too many requests"
@@ -175,7 +177,8 @@ class Runner(DataUpdateCoordinator):
                     remove = async_track_state_change_event(
                         self.hass, [self.cfg["guard"]], self.track
                     )
-                result = await measure(self.cfg, self.guard, diagnostic, preferred)
+                result = await measure(self.cfg, self.guard, diagnostic, preferred,
+                                       cache=self.hass.config.path(".netpulse"))
             except WrongPath as exc:
                 record["status"] = "skipped"
                 record["skip_reason"] = str(exc)

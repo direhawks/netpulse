@@ -18,7 +18,7 @@ from yarl import URL
 
 from .routing import GatewayResolver, WrongPath, check_gateway, resolve_exit
 
-from . import cloudflare
+from . import cli, cloudflare
 from . import librespeed
 from .quota import remember
 
@@ -272,7 +272,7 @@ async def probes(interface, host, source_ip=None):
     }
 
 
-async def measure(cfg, guard, diagnostic=None, preferred=None):
+async def measure(cfg, guard, diagnostic=None, preferred=None, *, cache=None):
     if diagnostic is None:
         diagnostic = {}
     diagnostic["stage"] = "guard"
@@ -330,6 +330,11 @@ async def measure(cfg, guard, diagnostic=None, preferred=None):
             result.update(selection_bytes=warm, unavailable_servers=unavailable,
                           selection_requests=diagnostic.get("selection_requests", 0))
         diagnostic["test_backend"] = "librespeed" if server else "cloudflare"
+        binary = None
+        if server and not cfg["limit"]:
+            diagnostic["stage"] = "cli_setup"
+            binary = await cli.executable(client, cache)
+            result["cli_version"] = cli.VERSION
         for key in ("download", "upload"):
             guard()
             if key == "upload" and expected_ip:
@@ -343,6 +348,9 @@ async def measure(cfg, guard, diagnostic=None, preferred=None):
                 await cloudflare.run(client, HOST, key, cfg["limit"] or 169, guard, diagnostic, result)
                 continue
             diagnostic["stage"] = key
+            if binary:
+                await cli.run(binary, cfg, server, key, guard, result)
+                continue
             await librespeed.run(client, server, key, cfg["limit"], guard, diagnostic, result)
         result["quality"] = next(q for q in ("degraded", "variable", "short", "stable", "complete")
                                  if q in (result["download_quality"], result["upload_quality"]))
@@ -350,15 +358,16 @@ async def measure(cfg, guard, diagnostic=None, preferred=None):
         diagnostic["stage"] = "provider_recheck"
         await verify_path(client)
         guard()
+        if not binary:
+            result["test_requests"] = sum(v for k, v in result.items() if k.endswith("_requests"))
         return dict(
             result,
             provider=org,
             asn=cfg["asn"],
             window_seconds=librespeed.WINDOW if server else None,
             test_server=server or HOST,
-            method="librespeed" if server else "cloudflare_p90",
+            method="librespeed_cli" if binary else "librespeed" if server else "cloudflare_p90",
             warmup_bytes=warm,
-            test_requests=sum(v for k, v in result.items() if k.endswith("_requests")),
             data_used=round(
                 (warm + result.get("latency_requests", 0) + result["download_bytes"] + result["upload_bytes"]) / 1000000, 3
             ),

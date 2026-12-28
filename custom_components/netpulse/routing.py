@@ -34,18 +34,19 @@ def path_identity(cfg):
     return values if any(values) else []
 
 
-def check_gateway(interface, destination, source_ip, gateway):
+def check_gateway(interface, destination, source_ip, gateway, *, force_interface=True):
     """Read the actual host's policy route (no elevated permissions or writes)."""
     cmd = ["ip", "-4", "route", "get", str(ipaddress.IPv4Address(destination))]
     if source_ip:
         cmd.extend(("from", source_ip))
-    cmd.extend(("oif", interface))
+    if force_interface:
+        cmd.extend(("oif", interface))
     try:
         # iproute2 and BusyBox both provide the text route lookup.
         result = subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=3)
         tokens = result.stdout.split()
         if (
-            tokens[tokens.index("via") + 1] != gateway
+            (gateway and tokens[tokens.index("via") + 1] != gateway)
             or tokens[tokens.index("dev") + 1] != interface
         ):
             raise WrongPath("Gateway mismatch")
