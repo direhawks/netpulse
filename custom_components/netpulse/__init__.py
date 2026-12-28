@@ -19,7 +19,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
-from . import learning
+from . import learning, quota
 from .engine import WrongProvider, measure, stream_modes
 from .routing import WrongPath, path_identity
 
@@ -58,6 +58,8 @@ def identity(cfg):
 def failure_reason(exc):
     """Never expose arbitrary exception text, URLs, headers or credentials."""
     if isinstance(exc, aiohttp.ClientResponseError):
+        if exc.status == 429:
+            return "HTTP 429 · Too many requests"
         return f"HTTP {exc.status}"
     if isinstance(exc, TimeoutError):
         return "Timeout"
@@ -88,7 +90,7 @@ class Runner(DataUpdateCoordinator):
     async def start(self):
         saved = await self.store.async_load() or {}
         if saved.get("identity") != identity(self.cfg):
-            saved = {"identity": identity(self.cfg), "status": "idle"}
+            saved = {"identity": identity(self.cfg), "status": "idle", "limits": saved.get("limits", {})}
             await self.store.async_save(saved)
         saved["learning"] = learning.current(self.cfg, saved.get("learning", {}))
         self.async_set_updated_data(saved)
@@ -140,11 +142,22 @@ class Runner(DataUpdateCoordinator):
             self.async_set_updated_data(record)
 
     async def execute(self, stamp):
-        record = dict(self.data)
-        if stamp:
-            record["slot"] = stamp
-        self.async_set_updated_data(dict(record, status="queued"))
+        self.async_set_updated_data(dict(self.data, status="queued"))
         async with self.lock:
+            record = dict(self.data)
+            if stamp:
+                record["slot"] = stamp
+            limits = record["limits"] = dict(record.get("limits", {}))
+            service = quota.blocked(limits, self.cfg.get("backend", "cloudflare"), dt_util.utcnow())
+            if service:
+                record.update(status="skipped", skip_reason="HTTP 429 · Cooldown",
+                              retry_at=limits[service], limited_service=service,
+                              attempt=dt_util.utcnow().isoformat())
+                await self.store.async_save(record)
+                self.async_set_updated_data(record)
+                return
+            record.pop("retry_at", None)
+            record.pop("limited_service", None)
             state = learning.current(self.cfg, self.data.get("learning", {}))
             record["learning"] = state
             plans = {
@@ -155,6 +168,7 @@ class Runner(DataUpdateCoordinator):
             self.async_set_updated_data(dict(record, status="testing"))
             diagnostic = {
                 "stage": "guard",
+                "limits": limits,
                 "interface": self.cfg["interface"],
                 "expected_asn": self.cfg["asn"],
                 "backend": self.cfg.get("backend", "cloudflare"),
@@ -183,6 +197,14 @@ class Runner(DataUpdateCoordinator):
                     http_status=getattr(exc, "status", None),
                     timeout=isinstance(exc, TimeoutError),
                 )
+                diagnostic.pop("limits", None)
+                service = ("ipinfo" if diagnostic["stage"].startswith("provider") else
+                           getattr(exc, "netpulse_service", None) or
+                           diagnostic.get("test_backend", diagnostic["backend"]))
+                until = quota.remember(limits, service, exc, dt_util.utcnow())
+                if until:
+                    diagnostic.update(retry_at=until, limited_service=service)
+                    record.update(retry_at=until, limited_service=service)
                 record["last_error"] = diagnostic
                 record["error_active"] = True
                 _LOGGER.warning("Test failed on %s during %s (%s)",

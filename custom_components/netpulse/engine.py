@@ -11,6 +11,7 @@ import struct
 import time
 from contextlib import closing
 from contextvars import ContextVar
+from datetime import UTC, datetime
 from time import monotonic
 
 import aiohttp
@@ -19,6 +20,7 @@ from yarl import URL
 from .routing import GatewayResolver, WrongPath, check_gateway, resolve_exit
 
 from .sampling import Samples
+from .quota import remember
 
 sample_origin = ContextVar("sample_origin", default=None)
 HOST = "https://speed.cloudflare.com"
@@ -71,7 +73,7 @@ async def provider(client):
             ) as resp:
                 if resp.status != 200:
                     raise aiohttp.ClientResponseError(
-                        resp.request_info, resp.history, status=resp.status
+                        resp.request_info, resp.history, status=resp.status, headers=resp.headers
                     )
                 if url == INFO:
                     info = await resp.json(content_type=None)
@@ -97,7 +99,7 @@ async def public_identity(client, expected_ip):
     ) as resp:
         if resp.status != 200:
             raise aiohttp.ClientResponseError(
-                resp.request_info, resp.history, status=resp.status
+                resp.request_info, resp.history, status=resp.status, headers=resp.headers
             )
         info = await resp.json(content_type=None)
         if not isinstance(info, dict) or info.get("ip") != expected_ip:
@@ -172,7 +174,7 @@ async def transfer(client, upload, size, server=None):
         headers_at = monotonic()
         if not 200 <= resp.status < 300:
             raise aiohttp.ClientResponseError(
-                resp.request_info, resp.history, status=resp.status
+                resp.request_info, resp.history, status=resp.status, headers=resp.headers
             )
         if upload and sent != size:
             raise ValueError("Incomplete transfer")
@@ -212,7 +214,7 @@ async def calibrate(client, upload, size, server, guard, budget, stats=None):
     """Compare warmed batches, preferring fewer streams within 5% of peak."""
     scores = {}
     used = 0
-    for count in (4, 8, 12, 16):
+    for count in (4, 8):
         if server and not upload and count * MIB > budget:
             break
         guard()
@@ -264,8 +266,15 @@ async def probe_batch(client, upload, sizes, server, guard):
     return sum(v for v in results if isinstance(v, int)), len(errors)
 
 
-async def choose_server(client, server, guard):
+async def choose_server(client, server, guard, limits=None):
     """Compare equal small transfers. Only contact the two opted-in services."""
+    if limits is None:
+        limits = {}
+    if "cloudflare" in limits:
+        return server, 0, 1
+    if "librespeed" in limits:
+        return None, 0, 1
+
     async def trial(candidate):
         start = monotonic()
         used = 0
@@ -278,12 +287,17 @@ async def choose_server(client, server, guard):
         except (WrongPath, aiohttp.ClientSSLError, aiohttp.ServerFingerprintMismatch):
             raise
         except (aiohttp.ClientError, TimeoutError, ConnectionResetError, ValueError) as exc:
+            remember(limits, "librespeed" if candidate else "cloudflare", exc, datetime.now(UTC))
             return candidate, None, used, exc
         return candidate, monotonic() - start, used, None
 
     trials = await parallel(trial(None), trial(server))
     available = [r for r in trials if r[1] is not None]
     if not available:
+        for candidate, _, _, error in trials:
+            if isinstance(error, aiohttp.ClientResponseError) and error.status == 429:
+                error.netpulse_service = "librespeed" if candidate else "cloudflare"
+                raise error
         raise trials[0][3]
     best = min(available, key=lambda r: r[1])
     return best[0], sum(r[2] for r in trials), len(trials) - len(available)
@@ -527,8 +541,11 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
         if cfg.get("backend") == "auto":
             diagnostic["stage"] = "server_selection"
             await gateway_literal()
-            server, warm, unavailable = await choose_server(client, server, guard)
+            server, warm, unavailable = await choose_server(
+                client, server, guard, diagnostic.setdefault("limits", {})
+            )
             result.update(selection_bytes=warm, unavailable_servers=unavailable)
+        diagnostic["test_backend"] = "librespeed" if server else "cloudflare"
         for key in ("download", "upload"):
             guard()
             if key == "upload" and expected_ip:
@@ -542,11 +559,11 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
             mode = modes[key]
             choice = (plans or {}).get(key) if mode == "auto" else int(mode)
             streams = choice or 16
-            count = streams
+            count = 4 if mode == "auto" else streams
             size = PROFILES[profile][1]
             if server and not upload:
                 size = MIB
-                count = min(streams, max(1, cfg["limit"] // 8))
+                count = min(count, max(1, cfg["limit"] // 8))
             diagnostic["stage"] = key + "_warmup"
             confirmed, errors = await probe_batch(client, upload, [size] * count, server, guard)
             warm += confirmed
