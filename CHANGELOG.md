@@ -1,3 +1,9 @@
+## NetPulse 2.0.0
+
+- Replace rotating 12-run calibration with in-run concurrency adjustment. Keep existing entities, schedules, routing checks, server choices and manual limits.
+- Bound both request counts and payload volume. Stream downloads up to 32 MB per request and publish actual request counts and confirmed bytes.
+- Compare both directions in optional Auto server selection and reuse the probes for warm-up. Respect per-service cooldowns.
+
 ## NetPulse 1.6.1
 
 - Reduce initial Cloudflare Auto warm-up and calibration from 56 to 16 requests per direction.

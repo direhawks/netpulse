@@ -63,17 +63,13 @@ Each direction stops scheduling work when its window or shared MB budget is reac
 
 ### Learning in Auto
 
-Each connection learns download and upload independently. A short calibration seeds the first run. Subsequent successful tests rotate through eligible counts (4, 8, 12, 16), without extra full tests. After three samples per count, Auto chooses the lowest count within 5% of the best median. With all four choices this takes 12 successful runs. During learning, results may vary as concurrency changes. Speeds are always measured directly.
+NetPulse 2.0 uses a single measurement algorithm. Auto begins with two connections. After successful transfers it can use four. A clean result below 30 Mbit/s limits the next run to two connections in that direction. Reset calibration clears this hint. Old rotation samples are discarded on upgrade. Manual settings still override the stream limit.
 
-The baseline is the median of up to seven recent accepted speeds at the selected count. Three consecutive successful measurements more than 20% below it trigger a fresh start in that direction on the next run. Failed and skipped tests do not train. Changing server, profile, budget or adaptive sizing starts fresh. Switching a direction to manual clears its learning. Schedule edits and restarts preserve progress.
+A fixed server uses two warm-up requests per direction. Auto server comparison uses the selection probes as warm-up when both candidates are eligible. With adaptive sizing, the measurement stops scheduling after 24 requests per direction, even if the data budget is larger. Fixed blocks are limited to 48 requests. Adaptive blocks grow up to 32 MB for downloads, 8 MB for Cloudflare uploads and 2 MB for LibreSpeed uploads. A rejected oversized Cloudflare download can fall back to the initial block size.
 
-Download streams and Upload streams show the last successful test. Attributes show phase, samples per count during learning, consecutive drops and next count (empty before calibration). Reset calibration clears only this connection's learning after any active test. Last readings and settings stay intact.
+In **Test duration**, check **test_requests** for all speed-test requests, including selection and warm-up. Provider lookups and ICMP are separate. Directional request counts cover the measured phase. The request limit flag indicates unused payload budget when the request ceiling was reached. On failure, **Last error** includes started measurement requests and fully confirmed payload bytes where available.
 
-Auto warms up with at most four requests per direction. Initial calibration compares four and eight streams in 12 requests. Subsequent full runs can still learn 12 and 16 streams. Short calibration adds up to 8 MB per direction on Cloudflare. LibreSpeed downloads use whole MiB and skip candidate batches larger than the budget (up to 12 MiB extra). Warm-up and calibration count toward data used outside the measurement budget.
-
-Adaptive Cloudflare downloads cap requests at 8 MB. If a larger-than-initial block returns HTTP 403, the remaining work uses the initial size of at most 2 MB. Another 403 on a small block stops the test. Test duration reports download_fallback when recovery was needed.
-
-For LibreSpeed supply the HTTPS directory containing garbage.php and empty.php, for example `https://your-server.example/backend`. Only use a server you control or have permission to test. No credentials, query strings or redirects. Allow POST requests up to 2 MB. LibreSpeed downloads use whole MiB blocks, so a small budget can reduce the number of active streams. Its download warm-up uses one MiB per warmed stream, limited to one stream per 8 MB of budget (minimum one). IPinfo still checks the public provider before and after the test.
+For LibreSpeed supply the HTTPS directory containing garbage.php and empty.php, for example `https://your-server.example/backend`. Only use a server you control or have permission to test. No credentials, query strings or redirects. Allow POST requests up to 2 MB. LibreSpeed downloads use whole MiB blocks, so a small budget can reduce the number of active streams. Its download warm-up uses one MiB per warmed stream, up to two streams. IPinfo still checks the public provider before and after the test.
 
 **Test duration** measures elapsed seconds including provider checks, ping and warm-up, excluding queue time. **Test data used** counts completed download and upload test payload in decimal MB, including warm-up. It excludes transport overhead, replies to uploads, ping, provider lookups and failed attempts. It is not a billing counter. Attributes include raw bytes, seconds per direction, stream counts, server and profile. Values refer to the last successful run.
 
@@ -85,11 +81,11 @@ Default transfer budget is 64 MB per direction (4–512 configurable), about 128
 
 ### Optional server comparison
 
-Auto probes Cloudflare and your configured LibreSpeed server with a 1 MiB download and a 250 kB upload each. The fastest successful pair determines both directions for that run. This opt-in sends traffic to both servers. Selection bytes count toward warm-up. Server comparison uses dynamic concurrency for Auto streams without training across different endpoints. Select one fixed server for comparable history.
+Auto probes Cloudflare and your configured LibreSpeed server with a 2 MiB download and a 1 MB upload each. The fastest successful pair determines both directions for that run. This opt-in sends traffic to both servers. Selection bytes count toward warm-up. Server comparison uses dynamic concurrency for Auto streams without training across different endpoints. Select one fixed server for comparable history.
 
 ### Timing and recovery
 
-Auto starts with up to four workers and increases concurrency toward its limit after successful transfers. Transport errors reduce concurrency. Manual counts remain fixed. Each request has a 10-second ceiling during measurement. Variable samples can extend the scheduling window by 1, 2 or 5 seconds respectively within the original data budget. The final drain allows up to three more seconds.
+Auto starts with up to two workers and increases concurrency toward its limit after successful transfers. Transport errors reduce concurrency. Manual counts remain fixed. Each request has a 10-second ceiling during measurement. Variable samples can extend the scheduling window by 1, 2 or 5 seconds respectively within the original data budget. The final drain allows up to three more seconds.
 
 Test duration shows confirmed one-second intervals, including idle seconds. Downloads track chunk arrival and commit only after payload validation. Uploads count on completed responses. The maximum upload response wait estimates the time from local writer completion to response headers. Kernel buffering affects this estimate.
 
@@ -97,7 +93,7 @@ Test duration shows confirmed one-second intervals, including idle seconds. Down
 - **short** or **variable** uses total confirmed bytes over elapsed time. Small budgets on fast lines often produce short runs.
 - **degraded** flags recovered errors or a late cutoff. Late data counts toward usage. A cutoff requires at least eight completed blocks, at least 90% of attempted bytes inside the window and at least two seconds of drain time.
 
-A maximum of four transient errors per direction is allowed, fewer with low stream limits. Remaining budget funds replacements. Affected runs require at least eight confirmed blocks and 90% of attempted bytes for transport recovery. Oversized uploads (HTTP 413) consume their reservation and reduce subsequent block sizes. Warm-up and calibration tolerate at most one transient failure per four requests. Degraded directions do not train. Path mismatches abort the run.
+A maximum of four transient errors per direction is allowed, fewer with low stream limits. Remaining budget funds replacements. Affected runs require at least eight confirmed blocks and 90% of attempted bytes for transport recovery. Oversized uploads (HTTP 413) consume their reservation and reduce subsequent block sizes. A failed fixed-server warm-up stops the test. Degraded directions do not train. Path mismatches abort the run.
 
 ### HTTP 429 and cooldowns
 

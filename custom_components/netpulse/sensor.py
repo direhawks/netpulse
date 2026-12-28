@@ -93,16 +93,10 @@ class Reading(NetEntity, SensorEntity):
             cfg = self.coordinator.cfg
             mode = stream_modes(cfg)[key]
             state = d.get("learning", {})
-            history = state.get(key, {})
-            manual = mode != "auto"
             return {
                 "mode": mode,
-                "phase": ("manual" if manual else "dynamic" if cfg.get("backend") == "auto" else "recalibrating"
-                          if history.get("recalibrate") else "learned"
-                          if "selected" in history else "learning"),
-                "next_streams": int(mode) if manual else learning.planned(cfg, state, key),
-                "samples_per_count": {n: len(v) for n, v in history.get("samples", {}).items()},
-                "consecutive_drops": history.get("drops", 0),
+                "phase": "dynamic" if mode == "auto" else "manual",
+                "next_streams": learning.planned(cfg, state, key) if mode == "auto" else int(mode),
             }
         if self.key in ("last_error", "details", "status"):
             error = d.get("last_error", {})
@@ -115,7 +109,7 @@ class Reading(NetEntity, SensorEntity):
             return {
                 k: v
                 for k, v in (d.get("result") or {}).items()
-                if k.endswith(("_bytes", "_seconds", "_streams", "_intervals_mbps",
+                if k.endswith(("_requests", "_limit_reached", "_bytes", "_seconds", "_streams", "_intervals_mbps",
                                "_quality", "_errors", "_reductions", "_degraded", "_retries", "_timeouts", "_disconnects"))
                 or k in ("quality", "unavailable_servers", "profile", "test_server", "adaptive", "download_fallback")
             }

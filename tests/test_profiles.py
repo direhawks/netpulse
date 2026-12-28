@@ -105,8 +105,8 @@ class Profiles(IsolatedAsyncioTestCase):
                     result = await engine.measure(cfg, lambda: None)
                 if profile == "precise":
                     self.assertEqual(result["upload_streams"], 8)
-                    self.assertIn(result["download_streams"], (4, 8, 12, 16))
-                    self.assertEqual(result["download_calibration_bytes"], 8000000)
+                    self.assertIn(result["download_streams"], (2, 4))
+                    self.assertNotIn("download_calibration_bytes", result)
                 self.assertEqual(check.await_count, 2)
                 self.assertEqual(
                     result["download_bytes"], 4 * engine.MIB if libre else 5000000
@@ -140,15 +140,18 @@ class Profiles(IsolatedAsyncioTestCase):
         self.assertEqual(engine.stream_modes({"streams": "12"})["upload"], "12")
         self.assertEqual(engine.stream_modes({"streams": "16", "upload_streams": "8"}),
                          {"download": "16", "upload": "8"})
-        with patch.object(engine, "transfer", AsyncMock()) as probe, patch.object(
-            engine, "monotonic", side_effect=[0, 4, 4, 5]
-        ):
-            selected, used = await engine.calibrate(
-                None, False, 250000, None, lambda: None, 512000000
-            )
-        self.assertEqual(selected, 8)
-        self.assertEqual(used, 8000000)
-        self.assertEqual(probe.await_count, 12)
+
+    async def test_large_budget_request_bound(self):
+        for upload in (True, False):
+            key = "upload" if upload else "download"
+            stats = {}
+            with patch.object(engine, "transfer", AsyncMock()) as op:
+                await engine.throughput(None, upload, 512, dynamic=True, stats=stats)
+            self.assertLessEqual(op.await_count, 24)
+            self.assertEqual(stats[key + "_requests"], op.await_count)
+            self.assertEqual(stats[key + "_bytes"], sum(c.args[2] for c in op.call_args_list))
+            if not upload:
+                self.assertEqual(stats["download_bytes"], 512000000)
 
     async def test_403_bounded_recovery(self):
         stats = {}
@@ -163,25 +166,51 @@ class Profiles(IsolatedAsyncioTestCase):
         with patch.object(engine, "transfer", send):
             await engine.throughput(None, False, 128, stats=stats)
             self.assertEqual(stats["download_fallback"], "HTTP 403")
-            self.assertEqual(sum(accepted), 128000000)
+            self.assertTrue(stats["download_request_limit_reached"])
+            self.assertGreater(sum(accepted), 0)
+            self.assertLessEqual(stats["download_requests"], 24)
             self.assertEqual(stats["download_bytes"], sum(accepted))
         with patch.object(engine, "transfer", AsyncMock(
             side_effect=aiohttp.ClientResponseError(None, (), status=403)
         )), self.assertRaises(aiohttp.ClientResponseError):
             await engine.throughput(None, False, 128)
 
-    async def test_learned_counts_skip_extra_transfers(self):
+    async def test_first_run_has_no_extra_calibration(self):
         cfg = dict(interface="eth0", asn=123, limit=64, ping_host="1.1.1.1",
                    streams="auto", upload_streams="auto")
         with (
             patch.object(engine, "session"),
             patch.object(engine, "verify", AsyncMock(return_value="ISP")),
             patch.object(engine, "probes", AsyncMock(return_value={})),
-            patch.object(engine, "transfer", AsyncMock()),
-            patch.object(engine, "calibrate", AsyncMock()) as calibration,
+            patch.object(engine, "transfer", AsyncMock()) as op,
         ):
-            result = await engine.measure(cfg, lambda: None, plans={"download": 16, "upload": 8})
-        calibration.assert_not_awaited()
-        self.assertEqual(result["download_streams"], 16)
-        self.assertEqual(result["upload_streams"], 8)
-        self.assertEqual(result["warmup_bytes"], 800000)
+            result = await engine.measure(cfg, lambda: None)
+        self.assertEqual(result["test_requests"], op.await_count)
+        self.assertEqual(result["warmup_bytes"], 400000)
+        self.assertEqual(result["download_streams"], 4)
+        self.assertEqual(result["upload_streams"], 4)
+
+    async def test_auto_pins_one_backend_after_preflight(self):
+        cfg = dict(interface="eth0", asn=123, limit=4, ping_host="1.1.1.1",
+                   streams="auto", backend="auto", server="https://example.org/backend")
+        calls = []
+
+        async def send(client, upload, size, server):
+            calls.append(server)
+            if server is None:
+                raise aiohttp.ClientResponseError(None, (), status=429)
+
+        diag = {}
+        with (
+            patch.object(engine, "session"),
+            patch.object(engine, "verify", AsyncMock(return_value="ISP")),
+            patch.object(engine, "probes", AsyncMock(return_value={})),
+            patch.object(engine, "transfer", send),
+        ):
+            result = await engine.measure(cfg, lambda: None, diag)
+        self.assertEqual(calls.count(None), 1)
+        self.assertIn("cloudflare", diag["limits"])
+        self.assertEqual(result["test_server"], cfg["server"])
+        self.assertEqual(result["selection_requests"], 3)
+        self.assertEqual(result["test_requests"], len(calls))
+        self.assertEqual(result["upload_warmup_requests"], 0)

@@ -37,14 +37,15 @@ class AdaptiveTests(IsolatedAsyncioTestCase):
         stats = {}
         with patch.object(engine, "transfer", send):
             await engine.throughput(None, True, 32, streams=4, stats=stats)
-        self.assertEqual(sum(sizes), 32_000_000)
-        self.assertEqual(stats["upload_bytes"], 24_000_000)
+        self.assertEqual(len(sizes), 24)
+        self.assertEqual(sum(sizes), 28_000_000)
+        self.assertEqual(stats["upload_bytes"], 20_000_000)
         self.assertTrue(stats["upload_degraded"])
 
     async def test_server_failover_and_route_guard(self):
         with patch.object(engine, "transfer", AsyncMock(side_effect=[TimeoutError(), None, None])):
             self.assertEqual(await engine.choose_server(None, "demo", lambda: None),
-                             ("demo", engine.MIB + 250000, 1))
+                             ("demo", 2 * engine.MIB + 1_000_000, 1))
         with patch.object(engine, "transfer", AsyncMock(side_effect=engine.WrongPath())):
             with self.assertRaises(engine.WrongPath):
                 await engine.choose_server(None, "demo", lambda: None)
