@@ -50,27 +50,11 @@ def form(names, values):
             req("hours", "24"): sel.SelectSelector(
                 {"options": [str(i) for i in [1, 2, 3, 4, 6, 8, 12, 24]]}
             ),
-            req("profile", "normal"): sel.SelectSelector(
-                {
-                    "options": ["quick", "normal", "precise"],
-                    "translation_key": "profile",
-                }
-            ),
-            req("streams", "4" if values else "auto"): sel.SelectSelector(
-                {"options": ["auto", "4", "8", "12", "16"]}
-            ),
-            req("upload_streams", values.get("streams", "4" if values else "auto")): sel.SelectSelector(
-                {"options": ["auto", "4", "8", "12", "16"]}
-            ),
-            req("adaptive", True): bool,
-            req("backend", "cloudflare"): sel.SelectSelector(
-                {
-                    "translation_key": "backend",
-                    "options": ["cloudflare", "librespeed", "auto"],
-                }
+            req("backend", "cloudflare" if values else "librespeed"): sel.SelectSelector(
+                {"translation_key": "backend", "options": ["librespeed", "cloudflare", "auto"]}
             ),
             opt("server"): str,
-            req("limit", 64 if values else 169): vol.All(vol.Coerce(int), vol.Range(min=4, max=512)),
+            req("limit", 64 if values else 0): vol.All(vol.Coerce(int), vol.Range(min=0, max=10000)),
             req("ping_host", "1.1.1.1"): str,
             opt("source_ip"): str,
             opt("gateway"): str,
@@ -88,7 +72,6 @@ GROUPS = {
     "schedule": ("start", "hours", "guard", "required_state", "notify"),
     "network": ("asn", "ping_host", "source_ip", "gateway", "expected_ip"),
     "measurement": ("backend", "server", "limit"),
-    "advanced": ("profile", "streams", "upload_streams", "adaptive"),
 }
 
 
@@ -111,7 +94,12 @@ def unpack(names, old, submitted):
             flat.update(flat.pop(group))
         else:
             flat.update({k: old[k] for k in keys if k in old})
-    return form(names, old)(flat)
+    cfg = form(names, old)(flat)
+    # Keep retired preferences for rollback, never apply them to the new engine.
+    for key in ("profile", "streams", "upload_streams", "adaptive"):
+        if key in old:
+            cfg[key] = old[key]
+    return cfg
 
 
 class Settings:
@@ -127,13 +115,15 @@ class Settings:
         if user_input is not None:
             values = unpack(names, old, user_input)
             cfg = {**values, "name": values["name"].strip()}
-            if cfg.get("backend") in ("librespeed", "auto"):
+            if cfg["backend"] == "auto" or (cfg["backend"] == "librespeed" and cfg.get("server", "").strip()):
                 try:
                     cfg["server"] = backend_url(cfg.get("server", ""))
                 except ValueError:
                     errors["server"] = "invalid_server"
             else:
                 cfg.pop("server", None)
+            if 0 < cfg["limit"] < 4:
+                errors["limit"] = "invalid_limit"
             if not cfg["name"] or cfg["interface"] not in names:
                 errors["base"] = "invalid"
             try:

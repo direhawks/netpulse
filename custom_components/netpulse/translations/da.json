@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "NetPulse · Forbindelse",
-        "description": "Vælg navn og netværkskort. NetPulse kan selv tilpasse målingen. IPinfo bruges til at kontrollere udbyderen.",
+        "description": "LibreSpeed måler med tre forbindelser i 15 sekunder hver vej. Uden dataloft kan en test bruge flere GB. IPinfo kontrollerer udbyderen.",
         "data": {
           "name": "Navn",
           "interface": "Netværksinterface",
@@ -34,34 +34,22 @@
             }
           },
           "measurement": {
-            "name": "Testserver og dataforbrug",
+            "name": "Måling og dataforbrug",
             "data": {
               "backend": "Testudbyder",
-              "server": "LibreSpeed · HTTPS-adresse",
-              "limit": "Maks. MB pr. retning, ekskl. opvarmning"
+              "server": "Egen LibreSpeed-server (HTTPS)",
+              "limit": "Dataloft pr. retning (MB)"
             },
             "data_description": {
-              "limit": "Hele Cloudflare-serien kræver 169 MB pr. retning som loft og bruger ca. 216 MB i alt.",
-              "server": "Ved LibreSpeed og Auto skal du angive en godkendt server, fx https://example.org/backend. Auto tester begge udbydere."
-            }
-          },
-          "advanced": {
-            "name": "LibreSpeed · avanceret",
-            "data": {
-              "profile": "Måleperiode",
-              "streams": "Parallelle forbindelser · download",
-              "upload_streams": "Parallelle forbindelser · upload",
-              "adaptive": "Tilpas blokstørrelsen efter hastigheden"
-            },
-            "data_description": {
-              "profile": "Disse valg gælder kun LibreSpeed. Cloudflare måler én prøve ad gangen uden et fast tidsvindue."
+              "limit": "0 giver hele testen. Et loft på 4–10.000 MB kan afslutte målingen før tid. Cloudflare bruger højst 216 MB i alt.",
+              "server": "Tomt felt vælger mellem Amsterdam og Frankfurt. Sammenligning med Cloudflare kræver en serveradresse."
             }
           }
         }
       },
       "reconfigure": {
         "title": "NetPulse · Forbindelse",
-        "description": "Vælg navn og netværkskort. NetPulse kan selv tilpasse målingen. IPinfo bruges til at kontrollere udbyderen.",
+        "description": "LibreSpeed måler med tre forbindelser i 15 sekunder hver vej. Uden dataloft kan en test bruge flere GB. IPinfo kontrollerer udbyderen.",
         "data": {
           "name": "Navn",
           "interface": "Netværksinterface",
@@ -92,27 +80,15 @@
             }
           },
           "measurement": {
-            "name": "Testserver og dataforbrug",
+            "name": "Måling og dataforbrug",
             "data": {
               "backend": "Testudbyder",
-              "server": "LibreSpeed · HTTPS-adresse",
-              "limit": "Maks. MB pr. retning, ekskl. opvarmning"
+              "server": "Egen LibreSpeed-server (HTTPS)",
+              "limit": "Dataloft pr. retning (MB)"
             },
             "data_description": {
-              "limit": "Hele Cloudflare-serien kræver 169 MB pr. retning som loft og bruger ca. 216 MB i alt.",
-              "server": "Ved LibreSpeed og Auto skal du angive en godkendt server, fx https://example.org/backend. Auto tester begge udbydere."
-            }
-          },
-          "advanced": {
-            "name": "LibreSpeed · avanceret",
-            "data": {
-              "profile": "Måleperiode",
-              "streams": "Parallelle forbindelser · download",
-              "upload_streams": "Parallelle forbindelser · upload",
-              "adaptive": "Tilpas blokstørrelsen efter hastigheden"
-            },
-            "data_description": {
-              "profile": "Disse valg gælder kun LibreSpeed. Cloudflare måler én prøve ad gangen uden et fast tidsvindue."
+              "limit": "0 giver hele testen. Et loft på 4–10.000 MB kan afslutte målingen før tid. Cloudflare bruger højst 216 MB i alt.",
+              "server": "Tomt felt vælger mellem Amsterdam og Frankfurt. Sammenligning med Cloudflare kræver en serveradresse."
             }
           }
         }
@@ -129,7 +105,8 @@
       "duplicate": "Navnet er i brug.",
       "required_ip": "Angiv forventet offentlig IPv4 eller DynDNS-navn ved gatewaykontrol.",
       "wrong_path": "Forkert offentlig IP eller gateway. Kontrollér VPN-ruten.",
-      "invalid_server": "Angiv en HTTPS-adresse til LibreSpeed-backend uden login eller parametre."
+      "invalid_server": "Angiv en HTTPS-adresse til LibreSpeed-backend uden login eller parametre.",
+      "invalid_limit": "Vælg 0 eller mindst 4 MB."
     },
     "abort": {
       "reconfigure_successful": "Opdateret"
@@ -139,7 +116,7 @@
     "step": {
       "init": {
         "title": "NetPulse · Forbindelse",
-        "description": "Vælg navn og netværkskort. NetPulse kan selv tilpasse målingen. IPinfo bruges til at kontrollere udbyderen.",
+        "description": "LibreSpeed måler med tre forbindelser i 15 sekunder hver vej. Uden dataloft kan en test bruge flere GB. IPinfo kontrollerer udbyderen.",
         "data": {
           "name": "Navn",
           "interface": "Netværksinterface",
@@ -170,27 +147,15 @@
             }
           },
           "measurement": {
-            "name": "Testserver og dataforbrug",
+            "name": "Måling og dataforbrug",
             "data": {
               "backend": "Testudbyder",
-              "server": "LibreSpeed · HTTPS-adresse",
-              "limit": "Maks. MB pr. retning, ekskl. opvarmning"
+              "server": "Egen LibreSpeed-server (HTTPS)",
+              "limit": "Dataloft pr. retning (MB)"
             },
             "data_description": {
-              "limit": "Hele Cloudflare-serien kræver 169 MB pr. retning som loft og bruger ca. 216 MB i alt.",
-              "server": "Ved LibreSpeed og Auto skal du angive en godkendt server, fx https://example.org/backend. Auto tester begge udbydere."
-            }
-          },
-          "advanced": {
-            "name": "LibreSpeed · avanceret",
-            "data": {
-              "profile": "Måleperiode",
-              "streams": "Parallelle forbindelser · download",
-              "upload_streams": "Parallelle forbindelser · upload",
-              "adaptive": "Tilpas blokstørrelsen efter hastigheden"
-            },
-            "data_description": {
-              "profile": "Disse valg gælder kun LibreSpeed. Cloudflare måler én prøve ad gangen uden et fast tidsvindue."
+              "limit": "0 giver hele testen. Et loft på 4–10.000 MB kan afslutte målingen før tid. Cloudflare bruger højst 216 MB i alt.",
+              "server": "Tomt felt vælger mellem Amsterdam og Frankfurt. Sammenligning med Cloudflare kræver en serveradresse."
             }
           }
         }
@@ -207,7 +172,8 @@
       "duplicate": "Navnet er i brug.",
       "required_ip": "Angiv forventet offentlig IPv4 eller DynDNS-navn ved gatewaykontrol.",
       "wrong_path": "Forkert offentlig IP eller gateway. Kontrollér VPN-ruten.",
-      "invalid_server": "Angiv en HTTPS-adresse til LibreSpeed-backend uden login eller parametre."
+      "invalid_server": "Angiv en HTTPS-adresse til LibreSpeed-backend uden login eller parametre.",
+      "invalid_limit": "Vælg 0 eller mindst 4 MB."
     }
   },
   "entity": {
@@ -268,7 +234,7 @@
     },
     "button": {
       "reset_learning": {
-        "name": "Nulstil kalibrering"
+        "name": "Nulstil servervalg"
       },
       "run": {
         "name": "Kør test"
@@ -276,18 +242,11 @@
     }
   },
   "selector": {
-    "profile": {
-      "options": {
-        "quick": "Hurtig",
-        "normal": "Anbefalet · 15 sek.",
-        "precise": "Præcis"
-      }
-    },
     "backend": {
       "options": {
         "cloudflare": "Cloudflare",
         "librespeed": "LibreSpeed",
-        "auto": "Auto · Cloudflare + LibreSpeed"
+        "auto": "Sammenlign begge"
       }
     }
   }

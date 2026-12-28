@@ -2,9 +2,8 @@ import asyncio
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
-import aiohttp
 
-from custom_components.netpulse import engine, learning
+from custom_components.netpulse import engine
 from custom_components.netpulse.routing import WrongPath, exit_target, resolve_exit
 
 
@@ -52,59 +51,3 @@ class DynamicExit(IsolatedAsyncioTestCase):
                                  [ip] * 3)
                 verify.reset_mock()
             self.assertEqual(dns.await_count, 3)
-
-
-class Samples(IsolatedAsyncioTestCase):
-    async def test_recovery_within_budget(self):
-        stats = {}
-        with patch.object(engine, "transfer", AsyncMock(
-            side_effect=[aiohttp.ServerDisconnectedError()] + [0.2] * 9
-        )) as send:
-            await engine.throughput(None, True, 20, streams=1, adaptive=False, stats=stats)
-        self.assertEqual(sum(call.args[2] for call in send.await_args_list), 20000000)
-        self.assertEqual(stats["upload_bytes"], 18000000)
-        self.assertEqual(stats["upload_retries"], 1)
-        self.assertEqual(stats["upload_max_response_wait_seconds"], 0.2)
-        self.assertTrue(stats["upload_degraded"])
-        cfg = dict(streams="auto", limit=20)
-        self.assertNotIn("upload", learning.update(cfg, {}, stats))
-
-    async def test_insufficient_or_repeated_failure(self):
-        for errors in ([TimeoutError(), None], [TimeoutError(), TimeoutError()]):
-            with patch.object(engine, "transfer", AsyncMock(side_effect=errors)), self.assertRaises(TimeoutError):
-                await engine.throughput(None, True, 4, streams=1, adaptive=False)
-        with patch.object(engine, "transfer", AsyncMock(
-            side_effect=aiohttp.ClientResponseError(None, (), status=429)
-        )) as send, self.assertRaises(aiohttp.ClientResponseError):
-            await engine.throughput(None, True, 20, streams=1)
-        send.assert_awaited_once()
-
-    async def test_late_block_and_idle_intervals(self):
-        now = 0
-        async def send(*args):
-            nonlocal now
-            now += 0.0625 if now < 0.5625 else 10
-        stats = {}
-        with patch.object(engine, "monotonic", lambda: now), patch.object(engine, "transfer", send):
-            speed = await engine.throughput(None, True, 20, streams=1,
-                                            adaptive=False, stats=stats, profile="quick")
-        self.assertEqual(speed, 48)
-        self.assertEqual(stats["upload_intervals_mbps"], [144, 0, 0])
-        self.assertEqual(stats["upload_bytes"], 20000000)
-        self.assertEqual(stats["upload_measured_bytes"], 18000000)
-        self.assertTrue(stats["upload_degraded"])
-
-    async def test_normal_drain_preserves_learning(self):
-        now = 0
-
-        async def send(*args):
-            nonlocal now
-            now += 0.3125
-
-        stats = {}
-        with patch.object(engine, "monotonic", lambda: now), patch.object(engine, "transfer", send):
-            speed = await engine.throughput(None, True, 20, streams=1,
-                                            adaptive=False, stats=stats, profile="quick")
-        self.assertEqual(speed, 51.2)
-        self.assertFalse(stats["upload_degraded"])
-        self.assertEqual(stats["upload_measured_bytes"], 20000000)

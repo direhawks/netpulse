@@ -19,8 +19,8 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
-from . import learning, quota
-from .engine import WrongProvider, measure, stream_modes
+from . import librespeed, quota
+from .engine import WrongProvider, measure
 from .routing import WrongPath, path_identity
 
 DOMAIN = "netpulse"
@@ -71,7 +71,7 @@ def failure_reason(exc):
         return f"{type(exc).__name__} (errno {exc.errno})"
     if isinstance(exc, ValueError) and str(exc) in {
         "Incomplete transfer", "Incomplete download", "Unexpected payload",
-        "No data", "Invalid network identity", "Missing server timing",
+        "No data", "Invalid network identity", "Missing server timing", "No LibreSpeed server available",
     }:
         return str(exc)
     return type(exc).__name__
@@ -92,7 +92,7 @@ class Runner(DataUpdateCoordinator):
         if saved.get("identity") != identity(self.cfg):
             saved = {"identity": identity(self.cfg), "status": "idle", "limits": saved.get("limits", {})}
             await self.store.async_save(saved)
-        saved["learning"] = learning.current(self.cfg, saved.get("learning", {}))
+        saved.pop("learning", None)
         self.async_set_updated_data(saved)
         if self.cfg["enabled"]:
             hours, minute, second = slots(self.cfg)
@@ -137,7 +137,8 @@ class Runner(DataUpdateCoordinator):
         async with self.lock:
             if self.closed:
                 return
-            record = dict(self.data, learning=learning.current(self.cfg, {}))
+            record = dict(self.data)
+            record.pop("preferred_server", None)
             await self.store.async_save(record)
             self.async_set_updated_data(record)
 
@@ -158,12 +159,7 @@ class Runner(DataUpdateCoordinator):
                 return
             record.pop("retry_at", None)
             record.pop("limited_service", None)
-            state = learning.current(self.cfg, self.data.get("learning", {}))
-            record["learning"] = state
-            plans = {
-                k: learning.planned(self.cfg, state, k)
-                for k, mode in stream_modes(self.cfg).items() if mode == "auto"
-            }
+            preferred = record.get("preferred_server")
             self.changed = False
             self.async_set_updated_data(dict(record, status="testing"))
             diagnostic = {
@@ -179,7 +175,7 @@ class Runner(DataUpdateCoordinator):
                     remove = async_track_state_change_event(
                         self.hass, [self.cfg["guard"]], self.track
                     )
-                result = await measure(self.cfg, self.guard, diagnostic, plans)
+                result = await measure(self.cfg, self.guard, diagnostic, preferred)
             except WrongPath as exc:
                 record["status"] = "skipped"
                 record["skip_reason"] = str(exc)
@@ -190,6 +186,7 @@ class Runner(DataUpdateCoordinator):
                     (None, self.cfg["asn"]) else "Guard condition not met"
                 )
             except Exception as exc:
+                record.pop("preferred_server", None)
                 record["status"] = "failed"
                 diagnostic.update(
                     reason=failure_reason(exc),
@@ -211,8 +208,10 @@ class Runner(DataUpdateCoordinator):
                                 diagnostic["interface"], diagnostic["stage"],
                                 diagnostic["reason"])
             else:
+                if (self.cfg.get("backend") == "librespeed" and not self.cfg.get("server")
+                        and result.get("test_server") in librespeed.PUBLIC):
+                    record["preferred_server"] = result["test_server"]
                 record.update(
-                    learning=learning.update(self.cfg, state, result),
                     status="ok", error_active=False, result=result,
                     when=dt_util.utcnow().isoformat()
                 )

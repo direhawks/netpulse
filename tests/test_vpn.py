@@ -5,7 +5,7 @@ import subprocess
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from custom_components.netpulse import engine, identity, learning
+from custom_components.netpulse import engine, identity
 from custom_components.netpulse.config_flow import form
 from custom_components.netpulse.routing import (
     GatewayResolver, WrongPath, check_gateway, ipv4,
@@ -23,23 +23,15 @@ class VPNTests(IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             ipv4("10.0.0.1", public=True)
 
-    def test_legacy_identity_and_learning(self):
-        cfg = form(["eth0"], {})({"name": "Fiber", "asn": 123, "streams": "auto"})
+    def test_legacy_identity(self):
+        cfg = form(["eth0"], {})({"name": "Fiber", "asn": 123})
         old = [cfg.get(k) for k in ("interface", "asn", "guard", "required_state", "ping_host")]
         self.assertEqual(identity(cfg), old)
-        signature = [cfg.get(k) for k in (
-            "interface", "asn", "backend", "server", "profile", "limit", "adaptive"
-        )]
-        saved = {"signature": signature, "download": {"samples": {"4": [200]}}}
-        self.assertEqual(learning.current(cfg, saved), {"signature": signature})
-        saved["download"] = {"lanes": 4}
-        self.assertEqual(learning.current(cfg, saved), saved)
         self.assertEqual(identity(dict(cfg, source_ip="", gateway="")), old)
         for key, value in (("source_ip", "192.168.1.5"), ("gateway", "192.168.1.1"),
                            ("expected_ip", "1.1.1.1")):
             new = dict(cfg, **{key: value})
             self.assertNotEqual(identity(new), old)
-            self.assertNotIn("download", learning.current(new, saved))
 
     def test_bind_source(self):
         with patch.object(engine.socket, "socket") as make:

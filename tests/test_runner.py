@@ -44,13 +44,6 @@ class Tests(IsolatedAsyncioTestCase):
                 engine.bound_socket("wlan0", (2, 1, 6))
             sock.return_value.close.assert_called_once()
 
-    async def test_limit(self):
-        with patch.object(engine, "transfer", AsyncMock()) as transfer:
-            self.assertGreater(await engine.throughput(None, False, 5), 0)
-            self.assertEqual(
-                sum(call.args[2] for call in transfer.call_args_list), 5000000
-            )
-
     async def test_run(self):
         runner = object.__new__(Runner)
         runner.hass = MagicMock()

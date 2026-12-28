@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "NetPulse · Connection",
-        "description": "Choose a name and interface. NetPulse can tune the test automatically. IPinfo checks your provider.",
+        "description": "LibreSpeed runs three streams for 15 seconds each way. Uncapped tests can use several GB. IPinfo checks your provider.",
         "data": {
           "name": "Name",
           "interface": "Network interface",
@@ -34,34 +34,22 @@
             }
           },
           "measurement": {
-            "name": "Test server and data usage",
+            "name": "Measurement and data usage",
             "data": {
               "backend": "Test provider",
-              "server": "LibreSpeed · HTTPS URL",
-              "limit": "Max MB per direction, excluding warm-up"
+              "server": "Custom LibreSpeed server (HTTPS)",
+              "limit": "Data cap per direction (MB)"
             },
             "data_description": {
-              "limit": "The full Cloudflare series needs a limit of 169 MB per direction and uses about 216 MB total.",
-              "server": "LibreSpeed and Auto require an authorized server such as https://example.org/backend. Auto probes both providers."
-            }
-          },
-          "advanced": {
-            "name": "LibreSpeed · advanced",
-            "data": {
-              "profile": "Measurement window",
-              "streams": "Parallel streams · download",
-              "upload_streams": "Parallel streams · upload",
-              "adaptive": "Adapt block size to speed"
-            },
-            "data_description": {
-              "profile": "These settings apply only to LibreSpeed. Cloudflare runs sequential samples without a measurement window."
+              "limit": "0 runs the full test. A 4–10,000 MB cap can end it earlier. Cloudflare uses up to 216 MB total.",
+              "server": "Leave blank to choose between Amsterdam and Frankfurt. Comparing with Cloudflare requires a server URL."
             }
           }
         }
       },
       "reconfigure": {
         "title": "NetPulse · Connection",
-        "description": "Choose a name and interface. NetPulse can tune the test automatically. IPinfo checks your provider.",
+        "description": "LibreSpeed runs three streams for 15 seconds each way. Uncapped tests can use several GB. IPinfo checks your provider.",
         "data": {
           "name": "Name",
           "interface": "Network interface",
@@ -92,27 +80,15 @@
             }
           },
           "measurement": {
-            "name": "Test server and data usage",
+            "name": "Measurement and data usage",
             "data": {
               "backend": "Test provider",
-              "server": "LibreSpeed · HTTPS URL",
-              "limit": "Max MB per direction, excluding warm-up"
+              "server": "Custom LibreSpeed server (HTTPS)",
+              "limit": "Data cap per direction (MB)"
             },
             "data_description": {
-              "limit": "The full Cloudflare series needs a limit of 169 MB per direction and uses about 216 MB total.",
-              "server": "LibreSpeed and Auto require an authorized server such as https://example.org/backend. Auto probes both providers."
-            }
-          },
-          "advanced": {
-            "name": "LibreSpeed · advanced",
-            "data": {
-              "profile": "Measurement window",
-              "streams": "Parallel streams · download",
-              "upload_streams": "Parallel streams · upload",
-              "adaptive": "Adapt block size to speed"
-            },
-            "data_description": {
-              "profile": "These settings apply only to LibreSpeed. Cloudflare runs sequential samples without a measurement window."
+              "limit": "0 runs the full test. A 4–10,000 MB cap can end it earlier. Cloudflare uses up to 216 MB total.",
+              "server": "Leave blank to choose between Amsterdam and Frankfurt. Comparing with Cloudflare requires a server URL."
             }
           }
         }
@@ -129,7 +105,8 @@
       "duplicate": "Name already in use.",
       "required_ip": "Enter the expected public IPv4 or dynamic DNS hostname when checking a gateway.",
       "wrong_path": "Public IP or gateway mismatch. Check VPN routing.",
-      "invalid_server": "Enter a LibreSpeed HTTPS backend directory without credentials or parameters."
+      "invalid_server": "Enter a LibreSpeed HTTPS backend directory without credentials or parameters.",
+      "invalid_limit": "Choose 0 or at least 4 MB."
     },
     "abort": {
       "reconfigure_successful": "Updated"
@@ -139,7 +116,7 @@
     "step": {
       "init": {
         "title": "NetPulse · Connection",
-        "description": "Choose a name and interface. NetPulse can tune the test automatically. IPinfo checks your provider.",
+        "description": "LibreSpeed runs three streams for 15 seconds each way. Uncapped tests can use several GB. IPinfo checks your provider.",
         "data": {
           "name": "Name",
           "interface": "Network interface",
@@ -170,27 +147,15 @@
             }
           },
           "measurement": {
-            "name": "Test server and data usage",
+            "name": "Measurement and data usage",
             "data": {
               "backend": "Test provider",
-              "server": "LibreSpeed · HTTPS URL",
-              "limit": "Max MB per direction, excluding warm-up"
+              "server": "Custom LibreSpeed server (HTTPS)",
+              "limit": "Data cap per direction (MB)"
             },
             "data_description": {
-              "limit": "The full Cloudflare series needs a limit of 169 MB per direction and uses about 216 MB total.",
-              "server": "LibreSpeed and Auto require an authorized server such as https://example.org/backend. Auto probes both providers."
-            }
-          },
-          "advanced": {
-            "name": "LibreSpeed · advanced",
-            "data": {
-              "profile": "Measurement window",
-              "streams": "Parallel streams · download",
-              "upload_streams": "Parallel streams · upload",
-              "adaptive": "Adapt block size to speed"
-            },
-            "data_description": {
-              "profile": "These settings apply only to LibreSpeed. Cloudflare runs sequential samples without a measurement window."
+              "limit": "0 runs the full test. A 4–10,000 MB cap can end it earlier. Cloudflare uses up to 216 MB total.",
+              "server": "Leave blank to choose between Amsterdam and Frankfurt. Comparing with Cloudflare requires a server URL."
             }
           }
         }
@@ -207,7 +172,8 @@
       "duplicate": "Name already in use.",
       "required_ip": "Enter the expected public IPv4 or dynamic DNS hostname when checking a gateway.",
       "wrong_path": "Public IP or gateway mismatch. Check VPN routing.",
-      "invalid_server": "Enter a LibreSpeed HTTPS backend directory without credentials or parameters."
+      "invalid_server": "Enter a LibreSpeed HTTPS backend directory without credentials or parameters.",
+      "invalid_limit": "Choose 0 or at least 4 MB."
     }
   },
   "entity": {
@@ -268,7 +234,7 @@
     },
     "button": {
       "reset_learning": {
-        "name": "Reset calibration"
+        "name": "Reset server selection"
       },
       "run": {
         "name": "Run test"
@@ -276,18 +242,11 @@
     }
   },
   "selector": {
-    "profile": {
-      "options": {
-        "quick": "Quick",
-        "normal": "Recommended · 15 s",
-        "precise": "Precise"
-      }
-    },
     "backend": {
       "options": {
         "cloudflare": "Cloudflare",
         "librespeed": "LibreSpeed",
-        "auto": "Auto · Cloudflare + LibreSpeed"
+        "auto": "Compare both"
       }
     }
   }
