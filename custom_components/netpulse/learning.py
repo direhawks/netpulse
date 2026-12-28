@@ -25,6 +25,8 @@ def planned(cfg, state, key):
 
 def update(cfg, state, result):
     state = current(cfg, state)
+    if result.get("method") == "cloudflare_p90":
+        return state
     if cfg.get("backend") == "auto":
         return state
     for key, mode in stream_modes(cfg).items():

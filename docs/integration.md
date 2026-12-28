@@ -51,21 +51,27 @@ Speed shows download and upload. Test details includes time and latency with a w
 
 ## Profiles
 
-Select **Configure** for each connection. Existing entries retain their settings. New entries use Recommended with Auto streams. Find manual controls under Advanced measurement. Compare like-for-like runs on the same server and network path. A VPN measures the tunnel as well as the line.
+### Cloudflare
 
-| Profile | Window per direction | Cloudflare warm-up per stream |
-| --- | --- | --- |
-| Quick | 3 s | 25 kB |
-| Recommended (Normal) | 7 s | 100 kB |
-| Precise | 15 s | 250 kB |
+NetPulse implements the throughput method used by [Cloudflare Speed Test for Home Assistant](https://github.com/DigitallyRefined/ha-cloudflare-speed-test) and [cloudflarepycli v2.1.6-rc](https://github.com/DigitallyRefined/cloudflarepycli/tree/v2.1.6-rc) on the existing route-bound HTTP session. No separate CLI or dependency is required.
 
-Each direction stops scheduling work when its window or shared MB budget is reached. Outstanding requests finish first. A larger window cannot extend a test that has exhausted the budget. The Precise profile favors longer samples and does not guarantee a particular accuracy. Choose auto, 4, 8, 12 or 16 streams independently for download and upload. Older entries keep their shared count until edited. Higher concurrency may increase CPU use. Adaptive mode sizes the next request from each stream's last speed. Fixed mode uses up to 2 MB per block. Uploads share an immutable 256 KiB buffer.
+1. Measure 20 one-byte latency samples. HTTP latency and jitter are separate attributes. The existing ping, loss and jitter sensors keep their configured ICMP target.
+2. Download 100 kB × 10, 1 MB × 8, 10 MB × 6 and 25 MB × 4 sequentially.
+3. Upload 100 kB × 8, 1 MB × 6 and 10 MB × 4 sequentially.
+
+Download subtracts server processing time. Upload uses server time when positive, otherwise elapsed time. NetPulse validates the accepted byte count if present and rejects incomplete responses or unusable timing headers. It interpolates the 90th percentile of per-request bit rates separately in each direction. These rates are different from aggregate parallel throughput. Expect a possible step in historical charts after upgrading.
+
+The full sequence takes 66 requests and 215.8 MB plus 20 bytes, excluding route checks and optional server selection. Existing per-direction caps still apply. Only whole samples fit. A cap below 169 MB shortens download and one below 46.8 MB shortens upload. Check method, quality (complete or short), download_budget_limited and upload_budget_limited. No fixed measurement window applies. A 30-second connection timeout, 300-second idle read timeout and 40-minute overall safeguard bound stalled runs.
+
+### LibreSpeed
+
+Saved profile and stream controls apply when LibreSpeed is selected. Quick, Recommended and Precise schedule transfers for 3, 15 and 30 seconds per direction respectively, subject to the request and data limits. Outstanding transfers have a short drain period.
 
 ### Learning in Auto
 
-NetPulse 2.0 uses a single measurement algorithm. Auto begins with two connections. After successful transfers it can use four. A clean result below 30 Mbit/s limits the next run to two connections in that direction. Reset calibration clears this hint. Old rotation samples are discarded on upgrade. Manual settings still override the stream limit.
+Auto begins with two connections. After successful transfers it can use four. A clean result below 30 Mbit/s limits the next run to two connections in that direction. Reset calibration clears this hint. Old rotation samples are discarded on upgrade. Manual settings still override the stream limit.
 
-A fixed server uses two warm-up requests per direction. Auto server comparison uses the selection probes as warm-up when both candidates are eligible. With adaptive sizing, the measurement stops scheduling after 24 requests per direction, even if the data budget is larger. Fixed blocks are limited to 48 requests. Adaptive blocks grow up to 32 MB for downloads, 8 MB for Cloudflare uploads and 2 MB for LibreSpeed uploads. A rejected oversized Cloudflare download can fall back to the initial block size.
+A fixed server uses two warm-up requests per direction. Auto server comparison uses the selection probes as warm-up when both candidates are eligible. With adaptive sizing, the measurement stops scheduling after 24 requests per direction, even if the data budget is larger. Fixed blocks are limited to 48 requests. Adaptive blocks grow up to 32 MB for downloads and 2 MB for uploads.
 
 In **Test duration**, check **test_requests** for all speed-test requests, including selection and warm-up. Provider lookups and ICMP are separate. Directional request counts cover the measured phase. The request limit flag indicates unused payload budget when the request ceiling was reached. On failure, **Last error** includes started measurement requests and fully confirmed payload bytes where available.
 
@@ -75,17 +81,17 @@ For LibreSpeed supply the HTTPS directory containing garbage.php and empty.php, 
 
 ## Measurement and privacy
 
-Parallel HTTPS transfers to the selected server estimate application throughput including protocol delays and local Wi-Fi limits. IPinfo receives public IP lookups before and after the test. Provider mismatch or lookup failure prevents a new result. ICMP probes use the chosen public or private IPv4 target. If datagram ICMP fails locally, NetPulse tries raw ICMP on the same interface. See probe_method, probe_replies or probe_error on Test status. Both methods require Linux socket permissions. Ten timeouts mean 100% loss. A local error leaves the metrics unavailable. These are estimates, especially for fast lines with small samples.
+HTTPS transfers to the selected server estimate application throughput including protocol delays and local Wi-Fi limits. IPinfo receives public IP lookups before and after the test. Provider mismatch or lookup failure prevents a new result. ICMP probes use the chosen public or private IPv4 target. If datagram ICMP fails locally, NetPulse tries raw ICMP on the same interface. See probe_method, probe_replies or probe_error on Test status. Both methods require Linux socket permissions. Ten timeouts mean 100% loss. A local error leaves the metrics unavailable. These are estimates, especially for fast lines with small samples.
 
-Default transfer budget is 64 MB per direction (4–512 configurable), about 128 MB per completed test plus warmup and overhead. Consider data caps. Neither external service is guaranteed available.
+New entries default to 169 MB per direction (4–512 configurable). Existing entries retain their limits. Consider data caps. Neither external service is guaranteed available.
 
 ### Optional server comparison
 
 Auto probes Cloudflare and your configured LibreSpeed server with a 2 MiB download and a 1 MB upload each. The fastest successful pair determines both directions for that run. This opt-in sends traffic to both servers. Selection bytes count toward warm-up. Server comparison uses dynamic concurrency for Auto streams without training across different endpoints. Select one fixed server for comparable history.
 
-### Timing and recovery
+### LibreSpeed timing and recovery
 
-Auto starts with up to two workers and increases concurrency toward its limit after successful transfers. Transport errors reduce concurrency. Manual counts remain fixed. Each request has a 10-second ceiling during measurement. Variable samples can extend the scheduling window by 1, 2 or 5 seconds respectively within the original data budget. The final drain allows up to three more seconds.
+Auto starts with up to two workers and increases concurrency toward its limit after successful transfers. Transport errors reduce concurrency. Manual counts remain fixed. Each request has a 10-second ceiling during measurement. Variable samples can extend the scheduling window by 1, 5 or 5 seconds respectively within the original data budget. The final drain allows up to three more seconds.
 
 Test duration shows confirmed one-second intervals, including idle seconds. Downloads track chunk arrival and commit only after payload validation. Uploads count on completed responses. The maximum upload response wait estimates the time from local writer completion to response headers. Kernel buffering affects this estimate.
 

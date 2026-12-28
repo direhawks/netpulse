@@ -41,11 +41,12 @@
               "limit": "Max MB per direction, excluding warm-up"
             },
             "data_description": {
+              "limit": "The full Cloudflare series needs a limit of 169 MB per direction and uses about 216 MB total.",
               "server": "LibreSpeed and Auto require an authorized server such as https://example.org/backend. Auto probes both providers."
             }
           },
           "advanced": {
-            "name": "Advanced measurement",
+            "name": "LibreSpeed · advanced",
             "data": {
               "profile": "Measurement window",
               "streams": "Parallel streams · download",
@@ -53,7 +54,7 @@
               "adaptive": "Adapt block size to speed"
             },
             "data_description": {
-              "profile": "Use the recommended window for routine tests. Longer runs may use more data."
+              "profile": "These settings apply only to LibreSpeed. Cloudflare runs sequential samples without a measurement window."
             }
           }
         }
@@ -98,11 +99,12 @@
               "limit": "Max MB per direction, excluding warm-up"
             },
             "data_description": {
+              "limit": "The full Cloudflare series needs a limit of 169 MB per direction and uses about 216 MB total.",
               "server": "LibreSpeed and Auto require an authorized server such as https://example.org/backend. Auto probes both providers."
             }
           },
           "advanced": {
-            "name": "Advanced measurement",
+            "name": "LibreSpeed · advanced",
             "data": {
               "profile": "Measurement window",
               "streams": "Parallel streams · download",
@@ -110,7 +112,7 @@
               "adaptive": "Adapt block size to speed"
             },
             "data_description": {
-              "profile": "Use the recommended window for routine tests. Longer runs may use more data."
+              "profile": "These settings apply only to LibreSpeed. Cloudflare runs sequential samples without a measurement window."
             }
           }
         }
@@ -175,11 +177,12 @@
               "limit": "Max MB per direction, excluding warm-up"
             },
             "data_description": {
+              "limit": "The full Cloudflare series needs a limit of 169 MB per direction and uses about 216 MB total.",
               "server": "LibreSpeed and Auto require an authorized server such as https://example.org/backend. Auto probes both providers."
             }
           },
           "advanced": {
-            "name": "Advanced measurement",
+            "name": "LibreSpeed · advanced",
             "data": {
               "profile": "Measurement window",
               "streams": "Parallel streams · download",
@@ -187,7 +190,7 @@
               "adaptive": "Adapt block size to speed"
             },
             "data_description": {
-              "profile": "Use the recommended window for routine tests. Longer runs may use more data."
+              "profile": "These settings apply only to LibreSpeed. Cloudflare runs sequential samples without a measurement window."
             }
           }
         }
@@ -276,7 +279,7 @@
     "profile": {
       "options": {
         "quick": "Quick",
-        "normal": "Recommended · 7 s",
+        "normal": "Recommended · 15 s",
         "precise": "Precise"
       }
     },
