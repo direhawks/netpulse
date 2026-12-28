@@ -11,6 +11,10 @@
     "Ravglas",
     "Spektrum",
   ];
+  const themesEn = [
+    "Original", "Original compact", "Mini line", "Signal", "Northern lights",
+    "Instrument", "Terminal", "Paper", "Amber glass", "Spectrum",
+  ];
   const esc = (x) =>
     String(x ?? "")
       .replaceAll("&", "&amp;")
@@ -146,6 +150,7 @@ aside{white-space:normal;text-wrap:balance}
         h.states[x.entity],
         h.states[x.status],
       ]);
+      refs.push(h.language);
       if (
         this.prev &&
         refs.length === this.prev.length &&
@@ -215,6 +220,7 @@ aside{white-space:normal;text-wrap:balance}
             .filter(Boolean)
             .join(" · ");
           const warning =
+            a.download_degraded || a.upload_degraded ||
             ["skipped", "failed"].includes(a.status) ||
             ["unknown", "unavailable"].includes(s?.state);
           const meter =
@@ -224,7 +230,7 @@ aside{white-space:normal;text-wrap:balance}
           return `<button style="--accent:${accent}" data-index="${i}" title="${esc(name + " · " + details)}">${c.icons === false || [2, 6, 7].includes(t) ? "" : icon(x.icon || "fiber")}<section><header><b>${esc(name)}</b>${c.status === false ? "" : `<small>${esc(label)}</small>`}</header><strong>${warning ? "⚠ " : ""}${metric}</strong>${meter}<aside>${esc(details)}</aside>${c.quality ? `<aside>J ${f(a.jitter)} ms · ${f(a.loss)}%</aside>` : ""}</section></button>`;
         })
         .join("");
-      this.shadowRoot.innerHTML = `<style>${css}</style><ha-card class="t${t}" style="${style}"><main>${html || "<button>Vælg en NetPulse-sensor</button>"}</main></ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${css}</style><ha-card class="t${t}" style="${style}"><main>${html || (h.language?.startsWith("da") ? "<button>Vælg en NetPulse-sensor</button>" : "<button>Select a NetPulse sensor</button>")}</main></ha-card>`;
       this.shadowRoot.querySelectorAll("button").forEach(
         (el, i) =>
           (el.onclick = () => {
@@ -246,7 +252,7 @@ aside{white-space:normal;text-wrap:balance}
       this.attachShadow({ mode: "open" });
     }
     set hass(h) {
-      const first = !this.h;
+      const first = !this.h || h.language !== this.h.language;
       this.h = h;
       if (first) this.render();
     }
@@ -284,7 +290,13 @@ aside{white-space:normal;text-wrap:balance}
 *{box-sizing:border-box}
 details{border:1px solid var(--line);border-radius:12px;margin:9px 0;padding:0 12px 10px}
 details:not([open]){padding-bottom:0}
-summary{padding:14px 0;font-weight:600;cursor:pointer}
+summary{padding:15px 2px;font-weight:600;cursor:pointer}
+summary::marker{color:var(--blue)}
+details[open]{border-color:color-mix(in srgb,var(--blue) 45%,var(--line));background:color-mix(in srgb,var(--blue) 4%,transparent)}
+details[open] summary{color:var(--blue)}
+button[data-theme]{text-align:left;padding:11px 9px}
+button[aria-pressed=true]::after{content:"✓";float:right}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 label{display:block;font-size:12px;margin:8px 0}
 input,select,button{display:block;color:inherit;background:color-mix(in srgb,currentColor 5%,transparent);border:1px solid var(--line);border-radius:8px;width:100%;min-width:0;padding:9px;font:inherit;margin-top:5px}
 option{background:var(--card-background-color,#242933)}
@@ -296,7 +308,7 @@ output{float:right;color:var(--blue)}
 article{border-top:1px solid var(--line);padding:8px 0}
 .remove{color:#ff8185}
 </style>
-${group(0, l("Tema", "Theme"), `<div class="grid">${themes.map((n, i) => `<button data-theme="${i}" aria-pressed="${(c.theme ?? 1) === i}">${n}</button>`).join("")}</div>`)}
+${group(0, l("Tema", "Theme"), `<div class="grid">${(da ? themes : themesEn).map((n, i) => `<button data-theme="${i}" aria-pressed="${(c.theme ?? 1) === i}">${n}</button>`).join("")}</div>`)}
 ${group(1, l("Forbindelser", "Connections") + " · " + links.length + "/2", links.map((x, i) => `<article data-index="${i}">${field("entity", l("Hastighedssensor", "Speed sensor"), x.entity, "speeds")}${field("status", l("Statussensor · valgfri", "Status sensor · optional"), x.status, "states")}<div class="grid">${field("name", l("Navn", "Name"), x.name)}<label>${l("Ikon", "Icon")}<select data-key="icon"><option value="fiber">Fiber</option><option value="satellite" ${x.icon === "satellite" ? "selected" : ""}>${l("Satellit", "Satellite")}</option></select></label></div>${field("max", l("Skala", "Scale") + " · Mbit/s", x.max ?? 1000)}<button class="remove" data-remove="${i}">${l("Fjern forbindelse", "Remove connection")}</button></article>`).join("") + (links.length < 2 ? `<button id="add">＋ ${l("Tilføj forbindelse", "Add connection")}</button>` : ""))}
 ${group(
   2,
@@ -402,5 +414,5 @@ ${group(3, l("Størrelse og baggrund", "Size and background"), `<div class="grid
       preview: true,
     });
   }
-  window.netpulseThemeNames = themes;
+  window.netpulseThemeNames = themesEn;
 })();

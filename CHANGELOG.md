@@ -1,3 +1,10 @@
+## NetPulse 1.6.0
+
+- Simplify setup with a recommended measurement, grouped controls and English and Danish labels. Preserve existing settings and entity IDs.
+- Add bounded parallel transfers, adaptive recovery, per-second download sampling and measurement quality. Flag degraded results on the card.
+- Optionally compare Cloudflare with a user-supplied LibreSpeed server. Existing entries keep their server.
+- Refresh the editor, English dashboard preview and setup guide.
+
 ## NetPulse 1.5.1
 
 - Accept a public IPv4 or dynamic DNS hostname for VPN exit checks. Each run pins one public IPv4 for all three checks.

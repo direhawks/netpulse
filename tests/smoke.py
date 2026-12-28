@@ -46,7 +46,7 @@ async def main():
         step = await flow.async_init("netpulse", context={"source": "user"})
         interface = "eth0"
         step = await flow.async_configure(
-            step["flow_id"], {"interface": interface, "name": "Fiber", "asn": 123}
+            step["flow_id"], {"interface": interface, "name": "Fiber", "network": {"asn": 123}}
         )
         await hass.async_block_till_done()
         e = step["result"]
@@ -74,16 +74,14 @@ async def main():
         st = await options.async_configure(
             st["flow_id"],
             {
-                **e.options,
-                "hours": "6",
-                "profile": "precise",
-                "streams": "8",
-                "upload_streams": "auto",
-                "backend": "librespeed",
-                "server": "https://example.org/backend/",
+                "name": "Fiber", "interface": interface,
+                "schedule": {"hours": "6"},
+                "advanced": {"profile": "precise", "streams": "8", "upload_streams": "auto"},
+                "measurement": {"backend": "librespeed", "server": "https://example.org/backend/"},
             },
         )
         await hass.async_block_till_done()
+        assert e.options["asn"] == 123
         assert e.options["upload_streams"] == "auto"
         assert e.options["hours"] == "6"
         assert e.options["server"] == "https://example.org/backend"
@@ -111,21 +109,21 @@ async def main():
         ids = set(hass.states.async_entity_ids())
         step = await flow.async_init("netpulse", context={"source": "user"})
         star = await flow.async_configure(
-            step["flow_id"], {"interface": interface, "name": "Backup", "asn": 456}
+            step["flow_id"], {"interface": interface, "name": "Backup", "network": {"asn": 456}}
         )
         await hass.async_block_till_done()
         star = star["result"]
         star_before = dict(star.options)
         step = await flow.async_init("netpulse", context={"source": "user"})
         step = await flow.async_configure(
-            step["flow_id"], {"interface": interface, "name": "VPN", "asn": 789,
-                              "ping_host": "10.0.0.1", "gateway": "192.168.1.1"}
+            step["flow_id"], {"interface": interface, "name": "VPN", "network": {"asn": 789,
+                              "ping_host": "10.0.0.1", "gateway": "192.168.1.1"}}
         )
         assert step["errors"]["expected_ip"] == "required_ip"
         step = await flow.async_configure(
-            step["flow_id"], {"interface": interface, "name": "VPN", "asn": 789,
+            step["flow_id"], {"interface": interface, "name": "VPN", "network": {"asn": 789,
                               "ping_host": "10.0.0.1", "source_ip": "192.168.1.2",
-                              "gateway": "192.168.1.1", "expected_ip": "1.1.1.1"}
+                              "gateway": "192.168.1.1", "expected_ip": "1.1.1.1"}}
         )
         await hass.async_block_till_done()
         vpn = step["result"]
@@ -135,6 +133,13 @@ async def main():
         assert star.options == star_before
         assert ids <= set(hass.states.async_entity_ids())
         assert len([s for s in hass.states.async_entity_ids() if "vpn" in s]) == 17
+        previous = dict(vpn.options)
+        edit = await options.async_init(vpn.entry_id)
+        await options.async_configure(edit["flow_id"], {
+            "name": "VPN", "interface": interface, "schedule": {"hours": "6"}
+        })
+        await hass.async_block_till_done()
+        assert dict(vpn.options) == {**previous, "hours": "6"}
         await hass.config_entries.async_remove(vpn.entry_id)
         await hass.config_entries.async_remove(star.entry_id)
         await hass.config_entries.async_remove(e.entry_id)

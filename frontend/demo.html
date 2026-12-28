@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="da">
+<html lang="en">
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width, initial-scale=1"
-  /><title>NetPulse · Temavælger</title>
+  /><title>NetPulse · Theme gallery</title>
   <style>
     * {
       box-sizing: border-box;
@@ -172,7 +172,7 @@
   </style>
   <header>
     <h1><span>∿</span> NetPulse <small> / Dashboard</small></h1>
-    <button id="save">Vis YAML</button>
+    <button id="save">Show YAML</button>
   </header>
   <main>
     <aside><netpulse-editor></netpulse-editor></aside>
@@ -180,24 +180,23 @@
       <nav>
         <strong id="current"></strong
         ><select id="mode">
-          <option>Fiber aktiv</option>
-          <option>Starlink aktiv</option>
+          <option>Fiber active</option>
+          <option>Starlink active</option>
           <option>Starlink offline</option>
         </select>
       </nav>
       <div id="preview"><netpulse-card></netpulse-card></div>
       <p>
-        Eksempeldata · Skift tema eller vælg en forbindelse i menuen. Klik på
-        kortet for måledetaljer.
+        Sample data · Select a theme to preview it. Click a connection to see its test results.
       </p>
-      <h2>Alle temaer</h2>
+      <h2>All themes</h2>
       <div id="gallery"></div>
     </section>
   </main>
   <dialog>
     <nav>
       <strong id="heading"></strong
-      ><button onclick="this.closest('dialog').close()">Luk</button>
+      ><button onclick="this.closest('dialog').close()">Close</button>
     </nav>
     <pre></pre>
     <textarea readonly></textarea>
@@ -230,7 +229,7 @@
     const base = structuredClone(config),
       h = {
         states: {},
-        language: "da",
+        language: "en",
         config: { time_zone: "Europe/Copenhagen" },
       };
     function data() {
@@ -251,10 +250,10 @@
         };
         h.states[status] = {
           state: i
-            ? ["Standby", "Aktiv", "Offline"][mode]
+            ? ["Standby", "Active", "Offline"][mode]
             : mode === 1
               ? "Offline"
-              : "Aktiv",
+              : "Active",
         };
       });
     }
@@ -329,7 +328,7 @@
       if (a)
         popup(
           a.friendly_name,
-          `Download   ${a.download} Mbit/s\nUpload     ${a.upload} Mbit/s\nPing       ${a.ping} ms\nJitter     ${a.jitter} ms\nPakketab   ${a.loss}%`,
+          `Download   ${a.download} Mbit/s\nUpload     ${a.upload} Mbit/s\nPing       ${a.ping} ms\nJitter     ${a.jitter} ms\nPacket loss   ${a.loss}%`,
         );
     });
   </script>
