@@ -31,6 +31,8 @@ class VPNTests(IsolatedAsyncioTestCase):
             "interface", "asn", "backend", "server", "profile", "limit", "adaptive"
         )]
         saved = {"signature": signature, "download": {"samples": {"4": [200]}}}
+        self.assertEqual(learning.current(cfg, saved), {"signature": signature})
+        saved["download"] = {"lanes": 4}
         self.assertEqual(learning.current(cfg, saved), saved)
         self.assertEqual(identity(dict(cfg, source_ip="", gateway="")), old)
         for key, value in (("source_ip", "192.168.1.5"), ("gateway", "192.168.1.1"),

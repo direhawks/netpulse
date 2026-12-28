@@ -210,32 +210,8 @@ def stream_modes(cfg):
     return {"download": download, "upload": cfg.get("upload_streams", download)}
 
 
-async def calibrate(client, upload, size, server, guard, budget, stats=None):
-    """Compare warmed batches, preferring fewer streams within 5% of peak."""
-    scores = {}
-    used = 0
-    for count in (4, 8):
-        if server and not upload and count * MIB > budget:
-            break
-        guard()
-        batch = count * MIB if server and not upload else size * 16
-        block, extra = divmod(batch, count)
-        begin = monotonic()
-        confirmed, errors = await probe_batch(
-            client, upload, [block + int(i < extra) for i in range(count)], server, guard
-        )
-        if errors and stats is not None:
-            key = ("upload" if upload else "download") + "_calibration_errors"
-            stats[key] = stats.get(key, 0) + errors
-        elapsed = max(monotonic() - begin, 0.000001)
-        scores[count] = confirmed / elapsed
-        used += confirmed
-    threshold = max(scores.values(), default=0) * 0.95
-    return next((n for n, rate in scores.items() if rate >= threshold), 4), used
-
-
-# Upper bounds for one block, preflight and the final drain. The outer
-# deadline covers provider checks, gateway checks and both directions.
+# Bound HTTP volume independently of the payload and elapsed-time limits.
+REQUEST_LIMIT = 24
 BLOCK_TIMEOUT = 10
 PROBE_TIMEOUT = 5
 DRAIN = 3
@@ -266,7 +242,7 @@ async def probe_batch(client, upload, sizes, server, guard):
     return sum(v for v in results if isinstance(v, int)), len(errors)
 
 
-async def choose_server(client, server, guard, limits=None):
+async def choose_server(client, server, guard, limits=None, counters=None):
     """Compare equal small transfers. Only contact the two opted-in services."""
     if limits is None:
         limits = {}
@@ -279,9 +255,11 @@ async def choose_server(client, server, guard, limits=None):
         start = monotonic()
         used = 0
         try:
-            async with asyncio.timeout(PROBE_TIMEOUT):
-                for upload, size in ((False, MIB), (True, 250000)):
+            async with asyncio.timeout(2 * PROBE_TIMEOUT):
+                for upload, size in ((False, 2 * MIB), (True, 1_000_000)):
                     guard()
+                    if counters is not None:
+                        counters["selection_requests"] = counters.get("selection_requests", 0) + 1
                     await transfer(client, upload, size, candidate)
                     used += size
         except (WrongPath, aiohttp.ClientSSLError, aiohttp.ServerFingerprintMismatch):
@@ -305,7 +283,7 @@ async def choose_server(client, server, guard, limits=None):
 
 async def throughput(
     client, upload, mb, *, streams=4, profile="normal", server=None,
-    adaptive=True, stats=None, guard=None, dynamic=False,
+    adaptive=True, stats=None, guard=None, dynamic=False, diagnostic=None,
 ):
     """Bounded worker pool, with all reservations made on the event loop."""
     window, _, target = PROFILES[profile]
@@ -313,14 +291,17 @@ async def throughput(
     budget = remaining = mb * 1000000 // unit * unit
     streams = min(streams, remaining // unit)
     initial = min(2000000, remaining // streams)
-    ceiling = 16_000_000 if server and not upload else 8_000_000
+    ceiling = 8_000_000 if upload else 32_000_000
     if adaptive:
         ceiling = min(ceiling, max(initial, remaining // (streams * 3)))
     if upload and server:
         ceiling = min(ceiling, 2_000_000)
     floor = max(unit, 125000)
     samples = Samples(window)
-    active = min(4, streams) if dynamic else streams
+    active = min(2, streams) if dynamic else streams
+    request_limit = REQUEST_LIMIT if adaptive else 48
+    started = scheduled = 0
+    key = "upload" if upload else "download"
     peak = successes = retries = timeouts = disconnects = errors = reductions = 0
     failed = None
     max_wait = 0.0
@@ -330,6 +311,10 @@ async def throughput(
     start = monotonic()
 
     async def block(n, timeout):
+        nonlocal started
+        started += 1
+        if diagnostic is not None:
+            diagnostic[key + "_requests"] = started
         before = monotonic()
         token = sample_origin.set(start)
         try:
@@ -346,12 +331,14 @@ async def throughput(
             if guard:
                 guard()
             elapsed = monotonic() - start
-            if (elapsed >= window and limit == window and remaining
+            if (elapsed >= window and limit == window and remaining and started < request_limit
                     and samples.extend()):
                 limit += samples.extra
-            while remaining and elapsed < limit and len(pending) < active:
+            while (remaining and elapsed < limit and len(pending) < active
+                   and scheduled < request_limit):
                 size = sizes.pop() if sizes else initial
                 n = min(remaining, max(unit, min(size, ceiling) // unit * unit))
+                scheduled += 1
                 remaining -= n
                 pending.add(asyncio.create_task(block(n, min(BLOCK_TIMEOUT, limit + DRAIN - elapsed))))
                 peak = max(peak, len(pending))
@@ -385,20 +372,25 @@ async def throughput(
                     if dynamic:
                         active = max(1, active // 2)
                         successes = 0
-                    if remaining and monotonic() - start < limit:
+                    if remaining and scheduled < request_limit and monotonic() - start < limit:
                         retries += 1
                         sizes.append(max(floor, n // 2) if adaptive else n)
                     continue
                 samples.add(n, monotonic() - start, result)
+                if diagnostic is not None:
+                    diagnostic[key + "_confirmed_bytes"] = samples.total
                 if isinstance(result, float):
                     max_wait = max(max_wait, result)
                 if dynamic:
                     successes += 1
                     if successes >= active and active < streams:
-                        active = min(streams, active + 4)
+                        active = min(streams, active * 2)
                         successes = 0
                 if adaptive:
-                    sizes.append(max(floor, int(n * target / max(duration, .001))))
+                    # Aim for one second of work per socket. Slow paths shrink
+                    # blocks while fast paths reuse the same larger transfers.
+                    next_size = max(floor, int(n * target / max(duration, .001)))
+                    sizes.append(next_size)
     finally:
         for task in pending:
             task.cancel()
@@ -409,8 +401,8 @@ async def throughput(
     if reductions:
         values.update(degraded=True, quality="degraded")
     if stats is not None:
-        key = "upload" if upload else "download"
-        values.update(streams=streams, peak_streams=peak, timeouts=timeouts,
+        values.update(requests=started, request_limit_reached=bool(remaining and started >= request_limit),
+                      streams=peak, peak_streams=peak, timeouts=timeouts,
                       disconnects=disconnects, retries=retries, errors=errors,
                       size_reductions=reductions)
         if upload:
@@ -501,7 +493,7 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
     interface = cfg["interface"]
     profile = cfg.get("profile", "normal")
     modes = stream_modes(cfg)
-    capacity = max(16 if mode == "auto" else int(mode) for mode in modes.values())
+    capacity = max(4 if mode == "auto" else int(mode) for mode in modes.values())
     adaptive = cfg.get("adaptive", True)
     server = cfg["server"] if cfg.get("backend") in ("librespeed", "auto") else None
     source_ip = cfg.get("source_ip")
@@ -542,9 +534,10 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
             diagnostic["stage"] = "server_selection"
             await gateway_literal()
             server, warm, unavailable = await choose_server(
-                client, server, guard, diagnostic.setdefault("limits", {})
+                client, server, guard, diagnostic.setdefault("limits", {}), diagnostic
             )
-            result.update(selection_bytes=warm, unavailable_servers=unavailable)
+            result.update(selection_bytes=warm, unavailable_servers=unavailable,
+                          selection_requests=diagnostic.get("selection_requests", 0))
         diagnostic["test_backend"] = "librespeed" if server else "cloudflare"
         for key in ("download", "upload"):
             guard()
@@ -557,24 +550,16 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
             guard()
             upload = key == "upload"
             mode = modes[key]
-            choice = (plans or {}).get(key) if mode == "auto" else int(mode)
-            streams = choice or 16
-            count = 4 if mode == "auto" else streams
-            size = PROFILES[profile][1]
-            if server and not upload:
-                size = MIB
-                count = min(count, max(1, cfg["limit"] // 8))
+            streams = (plans or {}).get(key, 4) if mode == "auto" else int(mode)
+            count = 0 if result.get("selection_requests") else min(2, streams)
+            size = MIB if server and not upload else PROFILES[profile][1]
             diagnostic["stage"] = key + "_warmup"
-            confirmed, errors = await probe_batch(client, upload, [size] * count, server, guard)
+            diagnostic[key + "_warmup_requests"] = count
+            confirmed, errors = (await probe_batch(client, upload, [size] * count, server, guard)
+                                 if count else (0, 0))
             warm += confirmed
+            result[key + "_warmup_requests"] = count
             result[key + "_warmup_errors"] = errors
-            if choice is None:
-                diagnostic["stage"] = key + "_calibration"
-                streams, used = await calibrate(
-                    client, upload, size, server, guard, cfg["limit"] * 1_000_000, result
-                )
-                result[key + "_calibration_bytes"] = used
-                warm += used
             guard()
             diagnostic["stage"] = key
             result[key] = await throughput(
@@ -588,8 +573,9 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
                 stats=result,
                 guard=guard,
                 dynamic=mode == "auto",
+                diagnostic=diagnostic,
             )
-            if errors or result.get(key + "_calibration_errors"):
+            if errors:
                 result[key + "_degraded"] = True
                 result[key + "_quality"] = "degraded"
         result["quality"] = next(q for q in ("degraded", "variable", "short", "stable")
@@ -606,6 +592,7 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
             adaptive=adaptive,
             test_server=server or HOST,
             warmup_bytes=warm,
+            test_requests=sum(v for k, v in result.items() if k.endswith("_requests")),
             data_used=round(
                 (warm + result["download_bytes"] + result["upload_bytes"]) / 1000000, 3
             ),

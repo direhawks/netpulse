@@ -89,7 +89,7 @@ async def main():
         assert hass.states.get("sensor.fiber_test_duration").state == "4.5"
         assert e.runtime_data.data["result"]["download"] == 500
         assert hass.states.get("sensor.fiber_download_streams").state == "4"
-        assert hass.states.get("sensor.fiber_upload_streams").attributes["phase"] == "learning"
+        assert hass.states.get("sensor.fiber_upload_streams").attributes["phase"] == "dynamic"
         await hass.services.async_call("button", "press", {"entity_id": "button.fiber_reset_calibration"}, blocking=True)
         assert e.runtime_data.data["result"]["download"] == 500
         hass.http.async_register_static_paths.assert_awaited_once()
