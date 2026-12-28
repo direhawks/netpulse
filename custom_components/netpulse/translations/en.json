@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "NetPulse · Connection",
-        "description": "LibreSpeed runs three streams for 15 seconds each way. Uncapped tests can use several GB. IPinfo checks your provider.",
+        "description": "LibreSpeed CLI runs for 15 seconds each way and can use several GB. IPinfo checks the provider.",
         "data": {
           "name": "Name",
           "interface": "Network interface",
@@ -34,22 +34,22 @@
             }
           },
           "measurement": {
-            "name": "Measurement and data usage",
+            "name": "Test server",
             "data": {
               "backend": "Test provider",
               "server": "Custom LibreSpeed server (HTTPS)",
-              "limit": "Data cap per direction (MB)"
+              "limit": "Legacy cap per direction (MB)"
             },
             "data_description": {
-              "limit": "0 runs the full test. A 4–10,000 MB cap can end it earlier. Cloudflare uses up to 216 MB total.",
-              "server": "Leave blank to choose between Amsterdam and Frankfurt. Comparing with Cloudflare requires a server URL."
+              "limit": "Keep the cap to use the previous engine. Choose LibreSpeed and 0 to switch permanently to the uncapped CLI.",
+              "server": "Leave blank for automatic selection between Amsterdam and Frankfurt. Comparison requires a URL."
             }
           }
         }
       },
       "reconfigure": {
         "title": "NetPulse · Connection",
-        "description": "LibreSpeed runs three streams for 15 seconds each way. Uncapped tests can use several GB. IPinfo checks your provider.",
+        "description": "LibreSpeed CLI runs for 15 seconds each way and can use several GB. IPinfo checks the provider.",
         "data": {
           "name": "Name",
           "interface": "Network interface",
@@ -80,15 +80,15 @@
             }
           },
           "measurement": {
-            "name": "Measurement and data usage",
+            "name": "Test server",
             "data": {
               "backend": "Test provider",
               "server": "Custom LibreSpeed server (HTTPS)",
-              "limit": "Data cap per direction (MB)"
+              "limit": "Legacy cap per direction (MB)"
             },
             "data_description": {
-              "limit": "0 runs the full test. A 4–10,000 MB cap can end it earlier. Cloudflare uses up to 216 MB total.",
-              "server": "Leave blank to choose between Amsterdam and Frankfurt. Comparing with Cloudflare requires a server URL."
+              "limit": "Keep the cap to use the previous engine. Choose LibreSpeed and 0 to switch permanently to the uncapped CLI.",
+              "server": "Leave blank for automatic selection between Amsterdam and Frankfurt. Comparison requires a URL."
             }
           }
         }
@@ -116,7 +116,7 @@
     "step": {
       "init": {
         "title": "NetPulse · Connection",
-        "description": "LibreSpeed runs three streams for 15 seconds each way. Uncapped tests can use several GB. IPinfo checks your provider.",
+        "description": "LibreSpeed CLI runs for 15 seconds each way and can use several GB. IPinfo checks the provider.",
         "data": {
           "name": "Name",
           "interface": "Network interface",
@@ -147,15 +147,15 @@
             }
           },
           "measurement": {
-            "name": "Measurement and data usage",
+            "name": "Test server",
             "data": {
               "backend": "Test provider",
               "server": "Custom LibreSpeed server (HTTPS)",
-              "limit": "Data cap per direction (MB)"
+              "limit": "Legacy cap per direction (MB)"
             },
             "data_description": {
-              "limit": "0 runs the full test. A 4–10,000 MB cap can end it earlier. Cloudflare uses up to 216 MB total.",
-              "server": "Leave blank to choose between Amsterdam and Frankfurt. Comparing with Cloudflare requires a server URL."
+              "limit": "Keep the cap to use the previous engine. Choose LibreSpeed and 0 to switch permanently to the uncapped CLI.",
+              "server": "Leave blank for automatic selection between Amsterdam and Frankfurt. Comparison requires a URL."
             }
           }
         }

@@ -14,13 +14,13 @@ Measure each internet connection on its own schedule and display the latest resu
 
 ## Measurement settings
 
-New connections use **LibreSpeed** with three automatic streams and 15 seconds per direction. Each phase includes an additional 0.6 seconds of staggered startup. No profile or channel settings are required. The interface follows your Home Assistant language (English or Danish).
+New and existing uncapped LibreSpeed connections run the [official LibreSpeed CLI v1.0.15](https://github.com/librespeed/speedtest-cli/releases/tag/v1.0.15) directly. NetPulse automatically downloads the pinned Linux ARM64 or x86-64 executable from GitHub on first use and verifies its checksum. The cache requires execute permission, without changes to Home Assistant protection mode. Three streams run for 15 seconds each way plus startup and probes. A full test may use several GB.
 
-- **Schedule and actions** sets the time, interval, guard and optional script.
+- **Schedule and actions** controls timing, guard and optional script.
 - **Network and VPN** checks the provider, source address, gateway and expected exit.
-- **Measurement and data usage** selects the server and optional per-direction data cap. Leave the LibreSpeed URL empty to select between Amsterdam and Frankfurt or supply your own HTTPS backend.
+- **Test server** accepts an optional HTTPS backend. Leave blank for Amsterdam or Frankfurt.
 
-**Data usage:** The default for new connections is 0 (time only). A full gigabit test can transfer several GB. Set a cap for metered links. Existing connections keep their server choice and data limit, including Cloudflare or Compare both. To switch an existing connection, select LibreSpeed under Configure. A nonzero limit can end the test early.
+Existing Cloudflare, Compare both and capped entries keep their settings. Only these entries show the corresponding legacy controls. To opt in permanently, select LibreSpeed if shown and set any existing cap to 0. Check **Test duration** for `method: librespeed_cli` and `cli_version: 1.0.15`. Failed CLI runs never silently switch engines.
 
 [Measurement methods, data usage and privacy](docs/integration.md#measurement-methods)
 
@@ -42,6 +42,6 @@ Open the connection's **Last error** sensor for the last failure stage, UTC time
 
 ## Server selection
 
-**Test duration** reports the server, data usage, actual seconds per direction and quality. **Reset server selection** forgets the automatically selected LibreSpeed server for this connection. The next test will compare the two public endpoints again. Existing sensor and button IDs are preserved.
+**Test duration** reports the server, data usage, method and quality. **Reset server selection** forgets the automatically selected LibreSpeed server for this connection. The next test will compare the two public endpoints again. Existing sensor and button IDs are preserved.
 
 VPN exit checks support both public IPv4 and dynamic DNS names. See [VPN checks and timing diagnostics](docs/integration.md#vpn-and-private-ping-targets).

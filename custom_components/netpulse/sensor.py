@@ -104,7 +104,7 @@ class Reading(NetEntity, SensorEntity):
                 for k, v in (d.get("result") or {}).items()
                 if k.endswith(("_percentile_bps", "_budget_limited", "_ms", "_requests", "_limit_reached", "_bytes", "_seconds", "_streams", "_intervals_mbps",
                                "_quality", "_errors", "_reductions", "_degraded", "_retries", "_timeouts", "_disconnects"))
-                or k in ("quality", "method", "unavailable_servers", "profile", "test_server", "adaptive", "download_fallback")
+                or k in ("quality", "method", "cli_version", "unavailable_servers", "profile", "test_server", "adaptive", "download_fallback")
             }
         if self.key in ("ping", "jitter", "loss", "status"):
             meta = {

@@ -77,6 +77,11 @@ GROUPS = {
 
 def menu(names, values, errors):
     fields = form(names, values).schema
+    # Only offer legacy settings on entries still using them.
+    if values.get("backend", "cloudflare" if values else "librespeed") == "librespeed":
+        fields = {k: v for k, v in fields.items() if k != "backend"}
+    if not values.get("limit", 64 if values else 0):
+        fields = {k: v for k, v in fields.items() if k != "limit"}
     layout = {k: v for k, v in fields.items() if k in ("name", "interface", "enabled")}
     for group, keys in GROUPS.items():
         subset = {k: v for k, v in fields.items() if k in keys}

@@ -1,3 +1,9 @@
+## NetPulse 2.3.0
+
+- Run the official LibreSpeed CLI 1.0.15 for all uncapped LibreSpeed measurements on Linux ARM64 and x86-64. The first test requires GitHub release access.
+- Keep existing network paths, sensors, schedules, backends and byte limits. Capped entries use the earlier engine until explicitly uncapped.
+- Hide unused measurement settings and expose CLI version and method in Test duration.
+
 ## NetPulse 2.2.0
 
 - Default new connections to LibreSpeed with three staggered workers, 15 seconds per direction and optional data caps. Uncapped tests can transfer several GB.
