@@ -1,3 +1,9 @@
+## NetPulse 2.1.0
+
+- Use sequential Cloudflare Speed Test samples and interpolated 90th-percentile rates. Remove the seven-second measurement window.
+- Keep existing data caps, routes, entities, schedules and Auto server selection. New connections default to a 169 MB cap per direction.
+- Show the active method and budget flags. LibreSpeed retains manual controls and uses a 15-second recommended window.
+
 ## NetPulse 2.0.0
 
 - Replace rotating 12-run calibration with in-run concurrency adjustment. Keep existing entities, schedules, routing checks, server choices and manual limits.

@@ -19,6 +19,7 @@ from yarl import URL
 
 from .routing import GatewayResolver, WrongPath, check_gateway, resolve_exit
 
+from . import cloudflare
 from .sampling import Samples
 from .quota import remember
 
@@ -129,8 +130,8 @@ async def verify(client, expected, diagnostic=None, *, expected_ip=None):
 # Per-direction scheduling window, warm-up bytes per stream and adaptive target.
 PROFILES = {
     "quick": (3, 25000, 0.3),
-    "normal": (7, 100000, 0.65),
-    "precise": (15, 250000, 1.0),
+    "normal": (15, 100000, 0.65),
+    "precise": (30, 250000, 1.0),
 }
 MIB = 1048576
 BLOCK = bytes(256 * 1024)
@@ -521,7 +522,7 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
             await asyncio.to_thread(check_gateway, interface, str(address), source_ip, gateway)
 
     guard()
-    async with asyncio.timeout(165), session(interface, capacity, **route) as client:
+    async with asyncio.timeout(2400), session(interface, capacity, **route) as client:
         diagnostic["stage"] = "provider"
         if expected_ip:
             expected_ip = await resolve_exit(expected_ip)
@@ -548,6 +549,9 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
                 diagnostic["stage"] = "route"
                 await gateway_literal()
             guard()
+            if server is None:
+                await cloudflare.run(client, HOST, key, cfg["limit"], guard, diagnostic, result)
+                continue
             upload = key == "upload"
             mode = modes[key]
             streams = (plans or {}).get(key, 4) if mode == "auto" else int(mode)
@@ -578,7 +582,7 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
             if errors:
                 result[key + "_degraded"] = True
                 result[key + "_quality"] = "degraded"
-        result["quality"] = next(q for q in ("degraded", "variable", "short", "stable")
+        result["quality"] = next(q for q in ("degraded", "variable", "short", "stable", "complete")
                                  if q in (result["download_quality"], result["upload_quality"]))
         guard()
         diagnostic["stage"] = "provider_recheck"
@@ -591,10 +595,11 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
             profile=profile,
             adaptive=adaptive,
             test_server=server or HOST,
+            method="librespeed" if server else "cloudflare_p90",
             warmup_bytes=warm,
             test_requests=sum(v for k, v in result.items() if k.endswith("_requests")),
             data_used=round(
-                (warm + result["download_bytes"] + result["upload_bytes"]) / 1000000, 3
+                (warm + result.get("latency_requests", 0) + result["download_bytes"] + result["upload_bytes"]) / 1000000, 3
             ),
             duration=round(monotonic() - started, 2),
         )

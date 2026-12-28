@@ -71,7 +71,7 @@ def failure_reason(exc):
         return f"{type(exc).__name__} (errno {exc.errno})"
     if isinstance(exc, ValueError) and str(exc) in {
         "Incomplete transfer", "Incomplete download", "Unexpected payload",
-        "No data", "Invalid network identity",
+        "No data", "Invalid network identity", "Missing server timing",
     }:
         return str(exc)
     return type(exc).__name__

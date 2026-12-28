@@ -93,6 +93,8 @@ class Reading(NetEntity, SensorEntity):
             cfg = self.coordinator.cfg
             mode = stream_modes(cfg)[key]
             state = d.get("learning", {})
+            if (d.get("result") or {}).get("method") == "cloudflare_p90":
+                return {"mode": "sequential", "phase": "cloudflare", "next_streams": 1}
             return {
                 "mode": mode,
                 "phase": "dynamic" if mode == "auto" else "manual",
@@ -109,9 +111,9 @@ class Reading(NetEntity, SensorEntity):
             return {
                 k: v
                 for k, v in (d.get("result") or {}).items()
-                if k.endswith(("_requests", "_limit_reached", "_bytes", "_seconds", "_streams", "_intervals_mbps",
+                if k.endswith(("_percentile_bps", "_budget_limited", "_ms", "_requests", "_limit_reached", "_bytes", "_seconds", "_streams", "_intervals_mbps",
                                "_quality", "_errors", "_reductions", "_degraded", "_retries", "_timeouts", "_disconnects"))
-                or k in ("quality", "unavailable_servers", "profile", "test_server", "adaptive", "download_fallback")
+                or k in ("quality", "method", "unavailable_servers", "profile", "test_server", "adaptive", "download_fallback")
             }
         if self.key in ("ping", "jitter", "loss", "status"):
             meta = {

@@ -14,14 +14,14 @@ Measure each internet connection on its own schedule and display the latest resu
 
 ## Measurement settings
 
-New connections use the recommended measurement window with automatic stream counts and adaptive blocks. Existing entries keep their settings. The interface follows your Home Assistant language (English or Danish).
+Cloudflare runs a fixed sequence of samples and reports the 90th percentile. A full test transfers about 216 MB. Existing entries keep their settings. The interface follows your Home Assistant language (English or Danish).
 
 - **Schedule and actions** sets the time, interval, guard and optional script.
 - **Network and VPN** checks the provider, source address, gateway and expected exit.
-- **Test server and data usage** defaults to Cloudflare and 64 MB per direction plus warm-up. Auto compares Cloudflare with an authorized HTTPS LibreSpeed server you supply.
-- **Advanced measurement** keeps shorter and longer windows and manual stream limits available.
+- **Test server and data usage** defaults to Cloudflare and a 169 MB cap per direction for new connections. Auto compares Cloudflare with an authorized HTTPS LibreSpeed server you supply.
+- **LibreSpeed · advanced** controls parallel transfers and windows for LibreSpeed only.
 
-See [measurement quality and traffic accounting](docs/integration.md#profiles). Fast connections may exhaust a small budget before a full second has elapsed. Increase it only if the extra traffic is acceptable.
+See [measurement quality and traffic accounting](docs/integration.md#profiles). Existing budgets below 169 MB shorten the Cloudflare series. Check the method attribute on Test duration for cloudflare_p90 or librespeed.
 
 ## Dashboard card
 
@@ -39,7 +39,7 @@ For **HTTP 429**, check **Last error** for the earliest retry time. [Cooldowns a
 
 Open the connection's **Last error** sensor for the last failure stage, UTC timestamp, interface, expected and detected ASN, provider (when available), HTTP status and timeout flag. After a successful run the state returns to OK. The previous failure remains in its attributes. **Test status** and **Test details** show current failure attributes only. A skipped test reports its guard or provider mismatch separately. No log-level changes are needed.
 
-## Automatic streams
+## LibreSpeed automatic streams
 
 Choose Auto independently for download or upload. NetPulse adjusts concurrency during the run. There is no separate calibration series. **Test duration** reports test requests, payload bytes and the selected server. Check **Download streams** and **Upload streams** on the device. **Reset calibration** clears only this connection’s learning. [Learning rules and data usage](docs/integration.md#learning-in-auto).
 

@@ -106,7 +106,7 @@ class VPNTests(IsolatedAsyncioTestCase):
                 patch.object(engine, "session") as session,
                 patch.object(engine, "verify", AsyncMock(side_effect=checks)) as verify,
                 patch.object(engine, "probes", AsyncMock(return_value={})) as probes,
-                patch.object(engine, "transfer", AsyncMock()) as transfer,
+                patch.object(engine.cloudflare, "sample", AsyncMock(return_value=(.1,.05,.01,False))) as transfer,
             ):
                 if failure_stage is None:
                     result = await engine.measure(cfg, lambda: None)

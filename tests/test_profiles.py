@@ -61,14 +61,14 @@ class Profiles(IsolatedAsyncioTestCase):
                 if len(data) != request.content_length:
                     raise web.HTTPBadRequest
                 totals["up"] += len(data)
-                return web.Response()
+                return web.Response(headers={"Server-Timing": "cfSpeedWorker;dur=0.1"})
             n = (
                 int(request.query["bytes"])
                 if "bytes" in request.query
                 else engine.MIB * int(request.query["ckSize"])
             )
             totals["down"] += n
-            return web.Response(body=bytes(n))
+            return web.Response(body=bytes(n), headers={"Server-Timing": "cfSpeedWorker;dur=0.1"})
 
         app = web.Application(client_max_size=9000000)
         for key in ("__up", "__down", "garbage.php", "empty.php"):
@@ -104,14 +104,14 @@ class Profiles(IsolatedAsyncioTestCase):
                 ):
                     result = await engine.measure(cfg, lambda: None)
                 if profile == "precise":
-                    self.assertEqual(result["upload_streams"], 8)
-                    self.assertIn(result["download_streams"], (2, 4))
+                    self.assertEqual(result["upload_streams"], 1)
+                    self.assertEqual(result["download_streams"], 1)
                     self.assertNotIn("download_calibration_bytes", result)
                 self.assertEqual(check.await_count, 2)
                 self.assertEqual(
                     result["download_bytes"], 4 * engine.MIB if libre else 5000000
                 )
-                self.assertEqual(result["upload_bytes"], 5000000)
+                self.assertEqual(result["upload_bytes"], 5000000 if libre else 4800000)
                 self.assertEqual(
                     result["data_used"], round(sum(totals.values()) / 1000000, 3)
                 )
@@ -182,13 +182,15 @@ class Profiles(IsolatedAsyncioTestCase):
             patch.object(engine, "session"),
             patch.object(engine, "verify", AsyncMock(return_value="ISP")),
             patch.object(engine, "probes", AsyncMock(return_value={})),
-            patch.object(engine, "transfer", AsyncMock()) as op,
+            patch.object(engine.cloudflare, "sample", AsyncMock(return_value=(.1,.05,.01,False))) as op,
         ):
             result = await engine.measure(cfg, lambda: None)
         self.assertEqual(result["test_requests"], op.await_count)
-        self.assertEqual(result["warmup_bytes"], 400000)
-        self.assertEqual(result["download_streams"], 4)
-        self.assertEqual(result["upload_streams"], 4)
+        self.assertEqual(result["warmup_bytes"], 0)
+        self.assertEqual(result["download_streams"], 1)
+        self.assertEqual(result["upload_streams"], 1)
+        self.assertEqual(result["download_bytes"], 59_000_000)
+        self.assertTrue(result["download_budget_limited"])
 
     async def test_auto_pins_one_backend_after_preflight(self):
         cfg = dict(interface="eth0", asn=123, limit=4, ping_host="1.1.1.1",

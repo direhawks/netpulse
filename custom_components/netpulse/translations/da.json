@@ -41,11 +41,12 @@
               "limit": "Maks. MB pr. retning, ekskl. opvarmning"
             },
             "data_description": {
+              "limit": "Hele Cloudflare-serien kræver 169 MB pr. retning som loft og bruger ca. 216 MB i alt.",
               "server": "Ved LibreSpeed og Auto skal du angive en godkendt server, fx https://example.org/backend. Auto tester begge udbydere."
             }
           },
           "advanced": {
-            "name": "Avanceret måling",
+            "name": "LibreSpeed · avanceret",
             "data": {
               "profile": "Måleperiode",
               "streams": "Parallelle forbindelser · download",
@@ -53,7 +54,7 @@
               "adaptive": "Tilpas blokstørrelsen efter hastigheden"
             },
             "data_description": {
-              "profile": "Brug anbefalet til daglig. Længere målinger kan bruge flere data."
+              "profile": "Disse valg gælder kun LibreSpeed. Cloudflare måler én prøve ad gangen uden et fast tidsvindue."
             }
           }
         }
@@ -98,11 +99,12 @@
               "limit": "Maks. MB pr. retning, ekskl. opvarmning"
             },
             "data_description": {
+              "limit": "Hele Cloudflare-serien kræver 169 MB pr. retning som loft og bruger ca. 216 MB i alt.",
               "server": "Ved LibreSpeed og Auto skal du angive en godkendt server, fx https://example.org/backend. Auto tester begge udbydere."
             }
           },
           "advanced": {
-            "name": "Avanceret måling",
+            "name": "LibreSpeed · avanceret",
             "data": {
               "profile": "Måleperiode",
               "streams": "Parallelle forbindelser · download",
@@ -110,7 +112,7 @@
               "adaptive": "Tilpas blokstørrelsen efter hastigheden"
             },
             "data_description": {
-              "profile": "Brug anbefalet til daglig. Længere målinger kan bruge flere data."
+              "profile": "Disse valg gælder kun LibreSpeed. Cloudflare måler én prøve ad gangen uden et fast tidsvindue."
             }
           }
         }
@@ -175,11 +177,12 @@
               "limit": "Maks. MB pr. retning, ekskl. opvarmning"
             },
             "data_description": {
+              "limit": "Hele Cloudflare-serien kræver 169 MB pr. retning som loft og bruger ca. 216 MB i alt.",
               "server": "Ved LibreSpeed og Auto skal du angive en godkendt server, fx https://example.org/backend. Auto tester begge udbydere."
             }
           },
           "advanced": {
-            "name": "Avanceret måling",
+            "name": "LibreSpeed · avanceret",
             "data": {
               "profile": "Måleperiode",
               "streams": "Parallelle forbindelser · download",
@@ -187,7 +190,7 @@
               "adaptive": "Tilpas blokstørrelsen efter hastigheden"
             },
             "data_description": {
-              "profile": "Brug anbefalet til daglig. Længere målinger kan bruge flere data."
+              "profile": "Disse valg gælder kun LibreSpeed. Cloudflare måler én prøve ad gangen uden et fast tidsvindue."
             }
           }
         }
@@ -276,7 +279,7 @@
     "profile": {
       "options": {
         "quick": "Hurtig",
-        "normal": "Anbefalet · 7 sek.",
+        "normal": "Anbefalet · 15 sek.",
         "precise": "Præcis"
       }
     },

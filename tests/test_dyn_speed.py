@@ -39,7 +39,7 @@ class DynamicExit(IsolatedAsyncioTestCase):
             patch.object(engine, "session"),
             patch.object(engine, "verify", AsyncMock(return_value="ISP")) as verify,
             patch.object(engine, "probes", AsyncMock(return_value={})),
-            patch.object(engine, "transfer", AsyncMock()) as transfer,
+            patch.object(engine.cloudflare, "sample", AsyncMock(return_value=(.1,.05,.01,False))) as transfer,
         ):
             dns.return_value = []
             with self.assertRaises(WrongPath):

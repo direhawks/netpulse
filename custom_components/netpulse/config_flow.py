@@ -70,7 +70,7 @@ def form(names, values):
                 }
             ),
             opt("server"): str,
-            req("limit", 64): vol.All(vol.Coerce(int), vol.Range(min=4, max=512)),
+            req("limit", 64 if values else 169): vol.All(vol.Coerce(int), vol.Range(min=4, max=512)),
             req("ping_host", "1.1.1.1"): str,
             opt("source_ip"): str,
             opt("gateway"): str,
