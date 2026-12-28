@@ -106,7 +106,7 @@ class Profiles(IsolatedAsyncioTestCase):
                 if profile == "precise":
                     self.assertEqual(result["upload_streams"], 8)
                     self.assertIn(result["download_streams"], (4, 8, 12, 16))
-                    self.assertEqual(result["download_calibration_bytes"], 16000000)
+                    self.assertEqual(result["download_calibration_bytes"], 8000000)
                 self.assertEqual(check.await_count, 2)
                 self.assertEqual(
                     result["download_bytes"], 4 * engine.MIB if libre else 5000000
@@ -140,14 +140,15 @@ class Profiles(IsolatedAsyncioTestCase):
         self.assertEqual(engine.stream_modes({"streams": "12"})["upload"], "12")
         self.assertEqual(engine.stream_modes({"streams": "16", "upload_streams": "8"}),
                          {"download": "16", "upload": "8"})
-        with patch.object(engine, "transfer", AsyncMock()), patch.object(
-            engine, "monotonic", side_effect=[0, 4, 4, 5, 5, 5.98, 6, 8]
+        with patch.object(engine, "transfer", AsyncMock()) as probe, patch.object(
+            engine, "monotonic", side_effect=[0, 4, 4, 5]
         ):
             selected, used = await engine.calibrate(
                 None, False, 250000, None, lambda: None, 512000000
             )
         self.assertEqual(selected, 8)
-        self.assertEqual(used, 16000000)
+        self.assertEqual(used, 8000000)
+        self.assertEqual(probe.await_count, 12)
 
     async def test_403_bounded_recovery(self):
         stats = {}
@@ -183,4 +184,4 @@ class Profiles(IsolatedAsyncioTestCase):
         calibration.assert_not_awaited()
         self.assertEqual(result["download_streams"], 16)
         self.assertEqual(result["upload_streams"], 8)
-        self.assertEqual(result["warmup_bytes"], 2400000)
+        self.assertEqual(result["warmup_bytes"], 800000)

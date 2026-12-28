@@ -35,6 +35,8 @@ The integration registers the card automatically. After a HACS update, restart H
 
 Check **Test duration** for the selected server, per-second samples and quality. A warning on the card can also indicate a degraded result.
 
+For **HTTP 429**, check **Last error** for the earliest retry time. [Cooldowns and alternative servers](docs/integration.md#http-429-and-cooldowns).
+
 Open the connection's **Last error** sensor for the last failure stage, UTC timestamp, interface, expected and detected ASN, provider (when available), HTTP status and timeout flag. After a successful run the state returns to OK. The previous failure remains in its attributes. **Test status** and **Test details** show current failure attributes only. A skipped test reports its guard or provider mismatch separately. No log-level changes are needed.
 
 ## Automatic streams

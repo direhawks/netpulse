@@ -69,7 +69,7 @@ The baseline is the median of up to seven recent accepted speeds at the selected
 
 Download streams and Upload streams show the last successful test. Attributes show phase, samples per count during learning, consecutive drops and next count (empty before calibration). Reset calibration clears only this connection's learning after any active test. Last readings and settings stay intact.
 
-Short calibration adds up to 16 MB per direction on Cloudflare. LibreSpeed downloads use whole MiB and skip candidate batches larger than the budget (up to 40 MiB extra). Warm-up and calibration count toward data used outside the measurement budget.
+Auto warms up with at most four requests per direction. Initial calibration compares four and eight streams in 12 requests. Subsequent full runs can still learn 12 and 16 streams. Short calibration adds up to 8 MB per direction on Cloudflare. LibreSpeed downloads use whole MiB and skip candidate batches larger than the budget (up to 12 MiB extra). Warm-up and calibration count toward data used outside the measurement budget.
 
 Adaptive Cloudflare downloads cap requests at 8 MB. If a larger-than-initial block returns HTTP 403, the remaining work uses the initial size of at most 2 MB. Another 403 on a small block stops the test. Test duration reports download_fallback when recovery was needed.
 
@@ -98,3 +98,11 @@ Test duration shows confirmed one-second intervals, including idle seconds. Down
 - **degraded** flags recovered errors or a late cutoff. Late data counts toward usage. A cutoff requires at least eight completed blocks, at least 90% of attempted bytes inside the window and at least two seconds of drain time.
 
 A maximum of four transient errors per direction is allowed, fewer with low stream limits. Remaining budget funds replacements. Affected runs require at least eight confirmed blocks and 90% of attempted bytes for transport recovery. Oversized uploads (HTTP 413) consume their reservation and reduce subsequent block sizes. Warm-up and calibration tolerate at most one transient failure per four requests. Degraded directions do not train. Path mismatches abort the run.
+
+### HTTP 429 and cooldowns
+
+A rate-limited measurement stops immediately and keeps the last successful readings. Each connection stores a UTC deadline per service across restarts. NetPulse honors Retry-After (seconds or HTTP date) and defaults to five minutes if missing or invalid. Last error displays the retry time in Home Assistant local time. Test status includes rate_limits, limited_service and retry_at where applicable.
+
+Manual and scheduled runs during the pause are skipped. The next normal run after expiry may proceed. No automatic catch-up run is added. An IPinfo pause blocks provider checks and therefore the whole connection. Auto server comparison skips a paused endpoint if the other configured service is available. A measurement already in progress never mixes servers.
+
+For an independent alternative, use an authorized external [LibreSpeed backend](https://github.com/librespeed/speedtest/blob/master/doc_docker.md) over HTTPS. A server on your local LAN measures the local path. For a WAN test, place it outside the network you are measuring.

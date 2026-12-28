@@ -1,3 +1,9 @@
+## NetPulse 1.6.1
+
+- Reduce initial Cloudflare Auto warm-up and calibration from 56 to 16 requests per direction.
+- Honor HTTP 429 Retry-After dates and delays across restarts, with a five-minute fallback. Display the local retry time in English or Danish.
+- Skip paused services during optional server comparison. Preserve the last successful measurements.
+
 ## NetPulse 1.6.0
 
 - Simplify setup with a recommended measurement, grouped controls and English and Danish labels. Preserve existing settings and entity IDs.

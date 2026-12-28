@@ -64,6 +64,11 @@ class Reading(NetEntity, SensorEntity):
             if not data.get("error_active", data["status"] == "failed"):
                 return "OK" if data.get("when") else None
             error = data.get("last_error")
+            if error and error.get("http_status") == 429 and data.get("retry_at"):
+                local = dt_util.as_local(datetime.fromisoformat(data["retry_at"]))
+                da = self.coordinator.hass.config.language == "da"
+                message = "For mange forespørgsler · prøv fra" if da else "Too many requests · retry from"
+                return f"HTTP 429 · {message} {local:%d/%m %H:%M:%S}"
             return f"{error['stage']} · {error['reason']}" if error else None
         if not result:
             return None
@@ -132,6 +137,9 @@ class Reading(NetEntity, SensorEntity):
         if self.key == "status":
             return {
                 **meta,
+                "rate_limits": d.get("limits", {}),
+                "retry_at": d.get("retry_at"),
+                "limited_service": d.get("limited_service"),
                 "last_quality": (d.get("result") or {}).get("quality"),
                 **current,
                 "skip_reason": d.get("skip_reason"),
