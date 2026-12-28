@@ -49,7 +49,17 @@ secondary2_entity: sensor.fiber_test_details
 
 Speed shows download and upload. Test details includes time and latency with a warning after failed or skipped attempts. Individual sensors expose download, upload, ping, jitter, loss, last successful test, status and provider.
 
-## Profiles
+## Measurement methods
+
+### LibreSpeed (default for new connections)
+
+NetPulse follows the [LibreSpeed CLI](https://github.com/librespeed/speedtest-cli) transfer model using its own interface-bound HTTP session. No CLI binary, telemetry or result sharing is needed. Download and upload run separately. Three workers start 200 ms apart, followed by a 15-second window. Each worker starts another request when the previous one finishes. NetPulse computes Mbit/s from aggregate payload over elapsed time including startup. It counts downloaded bytes as they arrive and counts only successful upload responses, so the final incomplete upload is excluded.
+
+Downloads request up to 100 MiB per GET and uploads use 1 MiB per POST. With a saved per-direction cap, download reservations round down to whole MiB. The limit excludes optional server checks and protocol overhead. A cap of 0 uses time only. At 1 Gbit/s in both directions, a full test can transfer roughly 3.9 GB. Choose an appropriate interval and cap for your subscription.
+
+Leave the URL blank for the two Clouvider endpoints in Amsterdam and Frankfurt from the [LibreSpeed server directory](https://librespeed.org/backend-servers/servers.php). NetPulse compares HTTPS response times after an initial connection, remembers the selected server per connection and clears the preference after a failed run or Reset server selection. Public server availability is not guaranteed. For frequent monitoring use an authorized dedicated HTTPS directory containing garbage.php and empty.php. Test endpoints see the public exit address.
+
+Existing entries retain their backend, URL, identity checks, limits, schedule and sensor history. Retired profile, adaptive and stream preferences have no effect. In Test duration look for method, test_server, test_requests, download_seconds, upload_seconds and the budget_limited flags. A short result indicates a reduced sample. The latest successful result remains visible if a later attempt fails.
 
 ### Cloudflare
 
@@ -63,48 +73,20 @@ Download subtracts server processing time. Upload uses server time when positive
 
 The full sequence takes 66 requests and 215.8 MB plus 20 bytes, excluding route checks and optional server selection. Existing per-direction caps still apply. Only whole samples fit. A cap below 169 MB shortens download and one below 46.8 MB shortens upload. Check method, quality (complete or short), download_budget_limited and upload_budget_limited. No fixed measurement window applies. A 30-second connection timeout, 300-second idle read timeout and 40-minute overall safeguard bound stalled runs.
 
-### LibreSpeed
-
-Saved profile and stream controls apply when LibreSpeed is selected. Quick, Recommended and Precise schedule transfers for 3, 15 and 30 seconds per direction respectively, subject to the request and data limits. Outstanding transfers have a short drain period.
-
-### Learning in Auto
-
-Auto begins with two connections. After successful transfers it can use four. A clean result below 30 Mbit/s limits the next run to two connections in that direction. Reset calibration clears this hint. Old rotation samples are discarded on upgrade. Manual settings still override the stream limit.
-
-A fixed server uses two warm-up requests per direction. Auto server comparison uses the selection probes as warm-up when both candidates are eligible. With adaptive sizing, the measurement stops scheduling after 24 requests per direction, even if the data budget is larger. Fixed blocks are limited to 48 requests. Adaptive blocks grow up to 32 MB for downloads and 2 MB for uploads.
-
-In **Test duration**, check **test_requests** for all speed-test requests, including selection and warm-up. Provider lookups and ICMP are separate. Directional request counts cover the measured phase. The request limit flag indicates unused payload budget when the request ceiling was reached. On failure, **Last error** includes started measurement requests and fully confirmed payload bytes where available.
-
-For LibreSpeed supply the HTTPS directory containing garbage.php and empty.php, for example `https://your-server.example/backend`. Only use a server you control or have permission to test. No credentials, query strings or redirects. Allow POST requests up to 2 MB. LibreSpeed downloads use whole MiB blocks, so a small budget can reduce the number of active streams. Its download warm-up uses one MiB per warmed stream, up to two streams. IPinfo still checks the public provider before and after the test.
-
-**Test duration** measures elapsed seconds including provider checks, ping and warm-up, excluding queue time. **Test data used** counts completed download and upload test payload in decimal MB, including warm-up. It excludes transport overhead, replies to uploads, ping, provider lookups and failed attempts. It is not a billing counter. Attributes include raw bytes, seconds per direction, stream counts, server and profile. Values refer to the last successful run.
-
 ## Measurement and privacy
 
 HTTPS transfers to the selected server estimate application throughput including protocol delays and local Wi-Fi limits. IPinfo receives public IP lookups before and after the test. Provider mismatch or lookup failure prevents a new result. ICMP probes use the chosen public or private IPv4 target. If datagram ICMP fails locally, NetPulse tries raw ICMP on the same interface. See probe_method, probe_replies or probe_error on Test status. Both methods require Linux socket permissions. Ten timeouts mean 100% loss. A local error leaves the metrics unavailable. These are estimates, especially for fast lines with small samples.
 
-New entries default to 169 MB per direction (4–512 configurable). Existing entries retain their limits. Consider data caps. Neither external service is guaranteed available.
+Existing entries retain their data limits. IPinfo and speed-test services may be unavailable.
 
 ### Optional server comparison
 
-Auto probes Cloudflare and your configured LibreSpeed server with a 2 MiB download and a 1 MB upload each. The fastest successful pair determines both directions for that run. This opt-in sends traffic to both servers. Selection bytes count toward warm-up. Server comparison uses dynamic concurrency for Auto streams without training across different endpoints. Select one fixed server for comparable history.
-
-### LibreSpeed timing and recovery
-
-Auto starts with up to two workers and increases concurrency toward its limit after successful transfers. Transport errors reduce concurrency. Manual counts remain fixed. Each request has a 10-second ceiling during measurement. Variable samples can extend the scheduling window by 1, 5 or 5 seconds respectively within the original data budget. The final drain allows up to three more seconds.
-
-Test duration shows confirmed one-second intervals, including idle seconds. Downloads track chunk arrival and commit only after payload validation. Uploads count on completed responses. The maximum upload response wait estimates the time from local writer completion to response headers. Kernel buffering affects this estimate.
-
-- **stable** uses complete seconds after the initial second when at least three remain, variation is at most 20% and the rate agrees with the full run within 10%.
-- **short** or **variable** uses total confirmed bytes over elapsed time. Small budgets on fast lines often produce short runs.
-- **degraded** flags recovered errors or a late cutoff. Late data counts toward usage. A cutoff requires at least eight completed blocks, at least 90% of attempted bytes inside the window and at least two seconds of drain time.
-
-A maximum of four transient errors per direction is allowed, fewer with low stream limits. Remaining budget funds replacements. Affected runs require at least eight confirmed blocks and 90% of attempted bytes for transport recovery. Oversized uploads (HTTP 413) consume their reservation and reduce subsequent block sizes. A failed fixed-server warm-up stops the test. Degraded directions do not train. Path mismatches abort the run.
+Compare both (formerly Auto) probes Cloudflare and your configured LibreSpeed server with a 2 MiB download and a 1 MB upload each. The fastest successful pair determines both directions for that run. This opt-in sends traffic to both servers. Selection bytes count toward warm-up. Select one fixed server for comparable history.
 
 ### HTTP 429 and cooldowns
 
 A rate-limited measurement stops immediately and keeps the last successful readings. Each connection stores a UTC deadline per service across restarts. NetPulse honors Retry-After (seconds or HTTP date) and defaults to five minutes if missing or invalid. Last error displays the retry time in Home Assistant local time. Test status includes rate_limits, limited_service and retry_at where applicable.
 
-Manual and scheduled runs during the pause are skipped. The next normal run after expiry may proceed. No automatic catch-up run is added. An IPinfo pause blocks provider checks and therefore the whole connection. Auto server comparison skips a paused endpoint if the other configured service is available. A measurement already in progress never mixes servers.
+Manual and scheduled runs during the pause are skipped. The next normal run after expiry may proceed. No automatic catch-up run is added. An IPinfo pause blocks provider checks and therefore the whole connection. Optional server comparison skips a paused endpoint if the other configured service is available. A measurement already in progress never mixes servers.
 
 For an independent alternative, use an authorized external [LibreSpeed backend](https://github.com/librespeed/speedtest/blob/master/doc_docker.md) over HTTPS. A server on your local LAN measures the local path. For a WAN test, place it outside the network you are measuring.

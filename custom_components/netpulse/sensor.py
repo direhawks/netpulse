@@ -7,8 +7,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.util import dt as dt_util
 
-from . import learning, speeds
-from .engine import stream_modes
+from . import speeds, librespeed
 from .entity import NetEntity
 
 UNITS = {
@@ -89,17 +88,9 @@ class Reading(NetEntity, SensorEntity):
     def extra_state_attributes(self):
         d = self.coordinator.data
         if self.key.endswith("_streams"):
-            key = self.key.removesuffix("_streams")
-            cfg = self.coordinator.cfg
-            mode = stream_modes(cfg)[key]
-            state = d.get("learning", {})
             if (d.get("result") or {}).get("method") == "cloudflare_p90":
                 return {"mode": "sequential", "phase": "cloudflare", "next_streams": 1}
-            return {
-                "mode": mode,
-                "phase": "dynamic" if mode == "auto" else "manual",
-                "next_streams": learning.planned(cfg, state, key) if mode == "auto" else int(mode),
-            }
+            return {"mode": "auto", "phase": "librespeed", "next_streams": librespeed.LANES}
         if self.key in ("last_error", "details", "status"):
             error = d.get("last_error", {})
             if self.key == "last_error":

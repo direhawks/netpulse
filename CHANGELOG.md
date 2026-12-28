@@ -1,3 +1,10 @@
+## NetPulse 2.2.0
+
+- Default new connections to LibreSpeed with three staggered workers, 15 seconds per direction and optional data caps. Uncapped tests can transfer several GB.
+- Remove profile, stream and adaptive controls. Preserve existing backends, limits, schedules, entities and VPN checks.
+- Select an HTTPS endpoint in Amsterdam or Frankfurt when no custom LibreSpeed server is configured. Reset the choice with the existing reset button.
+- Retain Cloudflare and dual-provider comparison as explicit alternatives.
+
 ## NetPulse 2.1.0
 
 - Use sequential Cloudflare Speed Test samples and interpolated 90th-percentile rates. Remove the seven-second measurement window.

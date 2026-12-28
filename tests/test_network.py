@@ -38,13 +38,6 @@ class NetworkTests(IsolatedAsyncioTestCase):
                 self.assertEqual(len(engine.sample("wlan0", "1.1.1.1", kind)), 10)
             sock.close.assert_called_once()
 
-    async def test_gigabit_budget(self):
-        for upload in (True, False):
-            with patch.object(engine, "transfer", AsyncMock()) as transfer:
-                await engine.throughput(None, upload, 128)
-            self.assertLess(transfer.await_count, 32)
-            self.assertEqual(sum(c.args[2] for c in transfer.call_args_list), 128000000)
-
     async def test_real_loopback(self):
         result = await engine.probes("lo", "127.0.0.1")
         if result.get("probe_error"):

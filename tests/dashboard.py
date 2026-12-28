@@ -15,7 +15,7 @@ for lang in ("da", "en"):
         == tr["config"]["step"]["reconfigure"]
     )
     step = tr["config"]["step"]["user"]
-    assert set(step["sections"]) == {"network", "schedule", "measurement", "advanced"}
+    assert set(step["sections"]) == {"network", "schedule", "measurement"}
     fields = set(step["data"])
     for group in step["sections"].values():
         assert group["name"] and fields.isdisjoint(group["data"])
@@ -28,10 +28,6 @@ for lang in ("da", "en"):
         "start",
         "hours",
         "limit",
-        "profile",
-        "streams",
-        "upload_streams",
-        "adaptive",
         "backend",
         "server",
         "ping_host",

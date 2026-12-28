@@ -69,6 +69,12 @@ async def main():
             ),
         ):
             await e.runtime_data.run()
+        assert e.options["backend"] == "librespeed" and e.options["limit"] == 0
+        hass.config_entries.async_update_entry(e, options={
+            **e.options, "backend": "cloudflare", "limit": 512, "profile": "precise",
+            "streams": "8", "upload_streams": "auto", "adaptive": False,
+        })
+        await hass.async_block_till_done()
         options = hass.config_entries.options
         st = await options.async_init(e.entry_id)
         st = await options.async_configure(
@@ -76,12 +82,11 @@ async def main():
             {
                 "name": "Fiber", "interface": interface,
                 "schedule": {"hours": "6"},
-                "advanced": {"profile": "precise", "streams": "8", "upload_streams": "auto"},
                 "measurement": {"backend": "librespeed", "server": "https://example.org/backend/"},
             },
         )
         await hass.async_block_till_done()
-        assert e.options["asn"] == 123
+        assert e.options["asn"] == 123 and e.options["limit"] == 512 and not e.options["adaptive"]
         assert e.options["upload_streams"] == "auto"
         assert e.options["hours"] == "6"
         assert e.options["server"] == "https://example.org/backend"
@@ -89,8 +94,8 @@ async def main():
         assert hass.states.get("sensor.fiber_test_duration").state == "4.5"
         assert e.runtime_data.data["result"]["download"] == 500
         assert hass.states.get("sensor.fiber_download_streams").state == "4"
-        assert hass.states.get("sensor.fiber_upload_streams").attributes["phase"] == "dynamic"
-        await hass.services.async_call("button", "press", {"entity_id": "button.fiber_reset_calibration"}, blocking=True)
+        assert hass.states.get("sensor.fiber_upload_streams").attributes["phase"] == "librespeed"
+        await hass.services.async_call("button", "press", {"entity_id": "button.fiber_reset_server_selection"}, blocking=True)
         assert e.runtime_data.data["result"]["download"] == 500
         hass.http.async_register_static_paths.assert_awaited_once()
         (route,) = hass.http.async_register_static_paths.await_args.args[0]
