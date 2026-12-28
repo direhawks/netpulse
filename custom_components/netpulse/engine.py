@@ -10,6 +10,7 @@ import statistics
 import struct
 import time
 from contextlib import closing
+from contextvars import ContextVar
 from time import monotonic
 
 import aiohttp
@@ -17,6 +18,9 @@ from yarl import URL
 
 from .routing import GatewayResolver, WrongPath, check_gateway, resolve_exit
 
+from .sampling import Samples
+
+sample_origin = ContextVar("sample_origin", default=None)
 HOST = "https://speed.cloudflare.com"
 INFO = "https://ipinfo.io/json"
 
@@ -172,16 +176,21 @@ async def transfer(client, upload, size, server=None):
             )
         if upload and sent != size:
             raise ValueError("Incomplete transfer")
+        origin = sample_origin.get()
+        bins = {}
         count = 0
         async for part in resp.content.iter_chunked(len(BLOCK)):
             count += len(part)
+            if not upload and origin is not None:
+                second = int(monotonic() - origin)
+                bins[second] = bins.get(second, 0) + len(part)
             if count > (65536 if upload else size):
                 raise ValueError("Unexpected payload")
         if not upload and count != size:
             raise ValueError("Incomplete download")
         if upload and submitted is not None:
             return max(0.0, headers_at - submitted)
-        return None
+        return bins if origin is not None and not upload else None
 
 
 async def parallel(*jobs):
@@ -199,7 +208,7 @@ def stream_modes(cfg):
     return {"download": download, "upload": cfg.get("upload_streams", download)}
 
 
-async def calibrate(client, upload, size, server, guard, budget):
+async def calibrate(client, upload, size, server, guard, budget, stats=None):
     """Compare warmed batches, preferring fewer streams within 5% of peak."""
     scores = {}
     used = 0
@@ -210,131 +219,190 @@ async def calibrate(client, upload, size, server, guard, budget):
         batch = count * MIB if server and not upload else size * 16
         block, extra = divmod(batch, count)
         begin = monotonic()
-        await parallel(*(
-            transfer(client, upload, block + int(i < extra), server)
-            for i in range(count)
-        ))
+        confirmed, errors = await probe_batch(
+            client, upload, [block + int(i < extra) for i in range(count)], server, guard
+        )
+        if errors and stats is not None:
+            key = ("upload" if upload else "download") + "_calibration_errors"
+            stats[key] = stats.get(key, 0) + errors
         elapsed = max(monotonic() - begin, 0.000001)
-        scores[count] = batch / elapsed
-        used += batch
+        scores[count] = confirmed / elapsed
+        used += confirmed
     threshold = max(scores.values(), default=0) * 0.95
     return next((n for n, rate in scores.items() if rate >= threshold), 4), used
 
 
+# Upper bounds for one block, preflight and the final drain. The outer
+# deadline covers provider checks, gateway checks and both directions.
+BLOCK_TIMEOUT = 10
+PROBE_TIMEOUT = 5
+DRAIN = 3
+TRANSIENT = (TimeoutError, aiohttp.ServerDisconnectedError, ConnectionResetError,
+             aiohttp.ClientPayloadError)
+RETRY_STATUS = (500, 502, 503, 504)
+
+
+async def probe_batch(client, upload, sizes, server, guard):
+    """Tolerate isolated transport errors only. Don't mask HTTP policy failures."""
+    async def probe(size):
+        guard()
+        try:
+            async with asyncio.timeout(PROBE_TIMEOUT):
+                await transfer(client, upload, size, server)
+        except TRANSIENT as exc:
+            return exc
+        except aiohttp.ClientResponseError as exc:
+            if exc.status not in RETRY_STATUS:
+                raise
+            return exc
+        return size
+
+    results = await parallel(*(probe(n) for n in sizes))
+    errors = [v for v in results if isinstance(v, Exception)]
+    if errors and (len(errors) > len(sizes) // 4):
+        raise errors[0]
+    return sum(v for v in results if isinstance(v, int)), len(errors)
+
+
+async def choose_server(client, server, guard):
+    """Compare equal small transfers. Only contact the two opted-in services."""
+    async def trial(candidate):
+        start = monotonic()
+        used = 0
+        try:
+            async with asyncio.timeout(PROBE_TIMEOUT):
+                for upload, size in ((False, MIB), (True, 250000)):
+                    guard()
+                    await transfer(client, upload, size, candidate)
+                    used += size
+        except (WrongPath, aiohttp.ClientSSLError, aiohttp.ServerFingerprintMismatch):
+            raise
+        except (aiohttp.ClientError, TimeoutError, ConnectionResetError, ValueError) as exc:
+            return candidate, None, used, exc
+        return candidate, monotonic() - start, used, None
+
+    trials = await parallel(trial(None), trial(server))
+    available = [r for r in trials if r[1] is not None]
+    if not available:
+        raise trials[0][3]
+    best = min(available, key=lambda r: r[1])
+    return best[0], sum(r[2] for r in trials), len(trials) - len(available)
+
+
 async def throughput(
-    client,
-    upload,
-    mb,
-    *,
-    streams=4,
-    profile="normal",
-    server=None,
-    adaptive=True,
-    stats=None,
-    guard=None,
+    client, upload, mb, *, streams=4, profile="normal", server=None,
+    adaptive=True, stats=None, guard=None, dynamic=False,
 ):
-    """Reserve each block before yielding. Count only complete responses."""
+    """Bounded worker pool, with all reservations made on the event loop."""
     window, _, target = PROFILES[profile]
     unit = MIB if server and not upload else 1
-    remaining = (mb * 1000000 // unit) * unit
+    budget = remaining = mb * 1000000 // unit * unit
     streams = min(streams, remaining // unit)
     initial = min(2000000, remaining // streams)
-    ceiling = 8_000_000 if upload or not server else 16_000_000
-    # Keep several blocks in flight near the end of a gigabit run.
+    ceiling = 16_000_000 if server and not upload else 8_000_000
     if adaptive:
         ceiling = min(ceiling, max(initial, remaining // (streams * 3)))
+    if upload and server:
+        ceiling = min(ceiling, 2_000_000)
     floor = max(unit, 125000)
-    budget = remaining
-    buckets = [0] * window
-    retries = timeouts = disconnects = completed = 0
+    samples = Samples(window)
+    active = min(4, streams) if dynamic else streams
+    peak = successes = retries = timeouts = disconnects = errors = reductions = 0
     failed = None
     max_wait = 0.0
+    pending = set()
+    sizes = []
+    limit = window
     start = monotonic()
 
-    async def stream():
-        nonlocal remaining, ceiling, failed, retries, timeouts, disconnects
-        nonlocal completed, max_wait
-        total = 0
-        size = initial
-        while remaining and monotonic() - start < window:
+    async def block(n, timeout):
+        before = monotonic()
+        token = sample_origin.set(start)
+        try:
+            async with asyncio.timeout(timeout):
+                result = await transfer(client, upload, n, server)
+        except TRANSIENT + (aiohttp.ClientResponseError,) as exc:
+            result = exc
+        finally:
+            sample_origin.reset(token)
+        return n, monotonic() - before, result
+
+    try:
+        while True:
             if guard:
                 guard()
-            n = min(remaining, max(unit, (min(size, ceiling) // unit) * unit))
-            remaining -= n
-            before = monotonic()
-            try:
-                wait = await transfer(client, upload, n, server)
-            except (TimeoutError, aiohttp.ServerDisconnectedError, ConnectionResetError) as exc:
-                # A failed block may have consumed its entire reservation. A
-                # replacement must use fresh budget and pass the guard again.
-                if failed is not None:
-                    raise
-                failed = exc
-                if isinstance(exc, TimeoutError):
-                    timeouts += 1
-                else:
-                    disconnects += 1
-                if remaining and monotonic() - start < window:
-                    retries += 1
-                    size = initial
-                    continue
+            elapsed = monotonic() - start
+            if (elapsed >= window and limit == window and remaining
+                    and samples.extend()):
+                limit += samples.extra
+            while remaining and elapsed < limit and len(pending) < active:
+                size = sizes.pop() if sizes else initial
+                n = min(remaining, max(unit, min(size, ceiling) // unit * unit))
+                remaining -= n
+                pending.add(asyncio.create_task(block(n, min(BLOCK_TIMEOUT, limit + DRAIN - elapsed))))
+                peak = max(peak, len(pending))
+            if not pending:
                 break
-            except aiohttp.ClientResponseError as exc:
-                if exc.status != 403 or server or upload or not adaptive or n <= initial:
-                    raise
-                # A rejected block contributes no payload. Return its reservation
-                # once and permanently cap this run at the initial block size.
-                ceiling = initial
-                remaining += n
-                if stats is not None:
-                    stats["download_fallback"] = "HTTP 403"
-                continue
-            completed += 1
-            second = int(monotonic() - start)
-            if second < window:
-                buckets[second] += n
-            if isinstance(wait, float):
-                max_wait = max(max_wait, wait)
-            total += n
-            if adaptive:
-                size = max(
-                    floor,
-                    min(ceiling, int(n * target / max(monotonic() - before, 0.001))),
-                )
-        return total
+            done, _ = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                pending.remove(task)
+                n, duration, result = task.result()
+                if isinstance(result, aiohttp.ClientResponseError):
+                    if result.status == 403 and not server and not upload and adaptive and n > initial:
+                        ceiling = initial
+                        remaining += n  # No download payload on a rejected GET.
+                        if stats is not None:
+                            stats["download_fallback"] = "HTTP 403"
+                        continue
+                    if result.status == 413 and upload and n > floor and remaining:
+                        ceiling = min(ceiling, max(floor, n // 2))
+                        reductions += 1
+                        # POST reservations stay spent, including rejected bodies.
+                        continue
+                    if result.status not in RETRY_STATUS:
+                        raise result
+                if isinstance(result, Exception):
+                    failed = result
+                    errors += 1
+                    timeouts += int(isinstance(result, TimeoutError))
+                    disconnects += int(not isinstance(result, (TimeoutError, aiohttp.ClientResponseError)))
+                    if errors > min(4, max(1, streams // 2)):
+                        raise result
+                    if dynamic:
+                        active = max(1, active // 2)
+                        successes = 0
+                    if remaining and monotonic() - start < limit:
+                        retries += 1
+                        sizes.append(max(floor, n // 2) if adaptive else n)
+                    continue
+                samples.add(n, monotonic() - start, result)
+                if isinstance(result, float):
+                    max_wait = max(max_wait, result)
+                if dynamic:
+                    successes += 1
+                    if successes >= active and active < streams:
+                        active = min(streams, active + 4)
+                        successes = 0
+                if adaptive:
+                    sizes.append(max(floor, int(n * target / max(duration, .001))))
+    finally:
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
 
-    total = sum(await parallel(*(stream() for _ in range(streams))))
-    elapsed = monotonic() - start
-    # Only use a fixed window when nearly all attempted payload was
-    # confirmed in it. Never count unconfirmed bytes or drop idle seconds.
-    attempted = budget - remaining
-    in_window = sum(buckets)
-    sufficient = completed >= 8 and total * 10 >= attempted * 9
-    if failed is not None and not sufficient:
-        raise failed
-    if not total or elapsed <= 0:
-        raise ValueError("No data")
-    # Normal requests scheduled just before the deadline need time to drain.
-    bounded = (elapsed >= window + 2 and sufficient
-               and in_window * 10 >= attempted * 9)
-    measured, seconds = (in_window, window) if bounded else (total, elapsed)
+    values, rate = samples.summary(monotonic() - start, budget - remaining, limit, failed)
+    if reductions:
+        values.update(degraded=True, quality="degraded")
     if stats is not None:
         key = "upload" if upload else "download"
-        stats[key + "_bytes"] = total
-        stats[key + "_seconds"] = round(elapsed, 3)
-        stats[key + "_streams"] = streams
-        stats[key + "_measured_bytes"] = measured
-        stats[key + "_measured_seconds"] = round(seconds, 3)
-        stats[key + "_intervals_mbps"] = [
-            round(n * 8 / 1e6, 3) for n in buckets[:int(elapsed)]
-        ]
-        stats[key + "_timeouts"] = timeouts
-        stats[key + "_disconnects"] = disconnects
-        stats[key + "_retries"] = retries
-        stats[key + "_degraded"] = failed is not None or bounded
+        values.update(streams=streams, peak_streams=peak, timeouts=timeouts,
+                      disconnects=disconnects, retries=retries, errors=errors,
+                      size_reductions=reductions)
         if upload:
-            stats["upload_max_response_wait_seconds"] = round(max_wait, 3)
-    return round(measured * 8 / seconds / 1000000, 2)
+            values["max_response_wait_seconds"] = round(max_wait, 3)
+        stats.update({key + "_" + k: v for k, v in values.items()})
+    return rate
 
 
 def request(seq, token):
@@ -421,7 +489,7 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
     modes = stream_modes(cfg)
     capacity = max(16 if mode == "auto" else int(mode) for mode in modes.values())
     adaptive = cfg.get("adaptive", True)
-    server = cfg["server"] if cfg.get("backend") == "librespeed" else None
+    server = cfg["server"] if cfg.get("backend") in ("librespeed", "auto") else None
     source_ip = cfg.get("source_ip")
     gateway = cfg.get("gateway")
     expected_ip = cfg.get("expected_ip")
@@ -456,6 +524,11 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
         diagnostic["stage"] = "ping"
         result = await probes(interface, cfg["ping_host"], *([source_ip] if source_ip else []))
         warm = 0
+        if cfg.get("backend") == "auto":
+            diagnostic["stage"] = "server_selection"
+            await gateway_literal()
+            server, warm, unavailable = await choose_server(client, server, guard)
+            result.update(selection_bytes=warm, unavailable_servers=unavailable)
         for key in ("download", "upload"):
             guard()
             if key == "upload" and expected_ip:
@@ -475,14 +548,13 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
                 size = MIB
                 count = min(streams, max(1, cfg["limit"] // 8))
             diagnostic["stage"] = key + "_warmup"
-            await parallel(
-                *(transfer(client, upload, size, server) for _ in range(count))
-            )
-            warm += size * count
+            confirmed, errors = await probe_batch(client, upload, [size] * count, server, guard)
+            warm += confirmed
+            result[key + "_warmup_errors"] = errors
             if choice is None:
                 diagnostic["stage"] = key + "_calibration"
                 streams, used = await calibrate(
-                    client, upload, size, server, guard, cfg["limit"] * 1_000_000
+                    client, upload, size, server, guard, cfg["limit"] * 1_000_000, result
                 )
                 result[key + "_calibration_bytes"] = used
                 warm += used
@@ -498,7 +570,13 @@ async def measure(cfg, guard, diagnostic=None, plans=None):
                 adaptive=adaptive,
                 stats=result,
                 guard=guard,
+                dynamic=mode == "auto",
             )
+            if errors or result.get(key + "_calibration_errors"):
+                result[key + "_degraded"] = True
+                result[key + "_quality"] = "degraded"
+        result["quality"] = next(q for q in ("degraded", "variable", "short", "stable")
+                                 if q in (result["download_quality"], result["upload_quality"]))
         guard()
         diagnostic["stage"] = "provider_recheck"
         await verify_path(client)

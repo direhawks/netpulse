@@ -14,7 +14,13 @@ for lang in ("da", "en"):
         == tr["config"]["step"]["user"]
         == tr["config"]["step"]["reconfigure"]
     )
-    assert set(tr["config"]["step"]["user"]["data"]) == {
+    step = tr["config"]["step"]["user"]
+    assert set(step["sections"]) == {"network", "schedule", "measurement", "advanced"}
+    fields = set(step["data"])
+    for group in step["sections"].values():
+        assert group["name"] and fields.isdisjoint(group["data"])
+        fields.update(group["data"])
+    assert fields == {
         "name",
         "interface",
         "asn",

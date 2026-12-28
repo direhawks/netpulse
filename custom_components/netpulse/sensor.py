@@ -92,7 +92,7 @@ class Reading(NetEntity, SensorEntity):
             manual = mode != "auto"
             return {
                 "mode": mode,
-                "phase": ("manual" if manual else "recalibrating"
+                "phase": ("manual" if manual else "dynamic" if cfg.get("backend") == "auto" else "recalibrating"
                           if history.get("recalibrate") else "learned"
                           if "selected" in history else "learning"),
                 "next_streams": int(mode) if manual else learning.planned(cfg, state, key),
@@ -105,14 +105,14 @@ class Reading(NetEntity, SensorEntity):
                 return {**error, "test_status": d["status"]}
             current = error if d["status"] == "failed" else {}
             if self.key == "details":
-                return {**current, "skip_reason": d.get("skip_reason")}
+                return {**current, "last_quality": (d.get("result") or {}).get("quality"), "skip_reason": d.get("skip_reason")}
         if self.key in ("duration", "data_used"):
             return {
                 k: v
                 for k, v in (d.get("result") or {}).items()
                 if k.endswith(("_bytes", "_seconds", "_streams", "_intervals_mbps",
-                               "_degraded", "_retries", "_timeouts", "_disconnects"))
-                or k in ("profile", "test_server", "adaptive", "download_fallback")
+                               "_quality", "_errors", "_reductions", "_degraded", "_retries", "_timeouts", "_disconnects"))
+                or k in ("quality", "unavailable_servers", "profile", "test_server", "adaptive", "download_fallback")
             }
         if self.key in ("ping", "jitter", "loss", "status"):
             meta = {
@@ -132,6 +132,7 @@ class Reading(NetEntity, SensorEntity):
         if self.key == "status":
             return {
                 **meta,
+                "last_quality": (d.get("result") or {}).get("quality"),
                 **current,
                 "skip_reason": d.get("skip_reason"),
                 "last_attempt": d.get("attempt"),

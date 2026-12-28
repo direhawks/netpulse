@@ -6,6 +6,7 @@ import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector as sel
 from yarl import URL
 
@@ -55,19 +56,17 @@ def form(names, values):
                     "translation_key": "profile",
                 }
             ),
-            req("streams", "4"): sel.SelectSelector(
+            req("streams", "4" if values else "auto"): sel.SelectSelector(
                 {"options": ["auto", "4", "8", "12", "16"]}
             ),
-            req("upload_streams", values.get("streams", "4")): sel.SelectSelector(
+            req("upload_streams", values.get("streams", "4" if values else "auto")): sel.SelectSelector(
                 {"options": ["auto", "4", "8", "12", "16"]}
             ),
             req("adaptive", True): bool,
             req("backend", "cloudflare"): sel.SelectSelector(
                 {
-                    "options": [
-                        {"value": "cloudflare", "label": "Cloudflare"},
-                        {"value": "librespeed", "label": "LibreSpeed"},
-                    ]
+                    "translation_key": "backend",
+                    "options": ["cloudflare", "librespeed", "auto"],
                 }
             ),
             opt("server"): str,
@@ -85,6 +84,36 @@ def form(names, values):
     )
 
 
+GROUPS = {
+    "schedule": ("start", "hours", "guard", "required_state", "notify"),
+    "network": ("asn", "ping_host", "source_ip", "gateway", "expected_ip"),
+    "measurement": ("backend", "server", "limit"),
+    "advanced": ("profile", "streams", "upload_streams", "adaptive"),
+}
+
+
+def menu(names, values, errors):
+    fields = form(names, values).schema
+    layout = {k: v for k, v in fields.items() if k in ("name", "interface", "enabled")}
+    for group, keys in GROUPS.items():
+        subset = {k: v for k, v in fields.items() if k in keys}
+        expanded = any(k in errors for k in keys) or (
+            group == "schedule" and errors.get("base") == "guard"
+        )
+        layout[vol.Optional(group)] = section(vol.Schema(subset), {"collapsed": not expanded})
+    return vol.Schema(layout)
+
+
+def unpack(names, old, submitted):
+    flat = dict(submitted)
+    for group, keys in GROUPS.items():
+        if group in flat:
+            flat.update(flat.pop(group))
+        else:
+            flat.update({k: old[k] for k in keys if k in old})
+    return form(names, old)(flat)
+
+
 class Settings:
     async def show(self, step, entry, user_input):
         old = entry.options if entry else {}
@@ -96,8 +125,9 @@ class Settings:
         ]
         errors = {}
         if user_input is not None:
-            cfg = {**user_input, "name": user_input["name"].strip()}
-            if cfg.get("backend") == "librespeed":
+            values = unpack(names, old, user_input)
+            cfg = {**values, "name": values["name"].strip()}
+            if cfg.get("backend") in ("librespeed", "auto"):
                 try:
                     cfg["server"] = backend_url(cfg.get("server", ""))
                 except ValueError:
@@ -146,7 +176,7 @@ class Settings:
                 else:
                     return self.finish(cfg)
         return self.async_show_form(
-            step_id=step, data_schema=form(names, values), errors=errors
+            step_id=step, data_schema=menu(names, values, errors), errors=errors
         )
 
     async def async_step_confirm(self, user_input=None):

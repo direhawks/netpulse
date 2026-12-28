@@ -1,6 +1,6 @@
 # NetPulse
 
-Scheduled, interface-bound internet measurements for Home Assistant on Linux. Each connection has its own device, twelve sensors and a test button. No router switching or route changes.
+Scheduled, interface-bound internet measurements for Home Assistant on Linux. Each connection has its own device, 15 sensors and two buttons. No router switching or route changes.
 
 ## Install
 
@@ -51,12 +51,12 @@ Speed shows download and upload. Test details includes time and latency with a w
 
 ## Profiles
 
-Select **Configure** for each connection. Existing entries default to Normal, 4 streams, adaptive sizing and Cloudflare. Compare like-for-like runs on the same server and network path. A VPN measures the tunnel as well as the line.
+Select **Configure** for each connection. Existing entries retain their settings. New entries use Recommended with Auto streams. Find manual controls under Advanced measurement. Compare like-for-like runs on the same server and network path. A VPN measures the tunnel as well as the line.
 
 | Profile | Window per direction | Cloudflare warm-up per stream |
 | --- | --- | --- |
 | Quick | 3 s | 25 kB |
-| Normal | 7 s | 100 kB |
+| Recommended (Normal) | 7 s | 100 kB |
 | Precise | 15 s | 250 kB |
 
 Each direction stops scheduling work when its window or shared MB budget is reached. Outstanding requests finish first. A larger window cannot extend a test that has exhausted the budget. The Precise profile favors longer samples and does not guarantee a particular accuracy. Choose auto, 4, 8, 12 or 16 streams independently for download and upload. Older entries keep their shared count until edited. Higher concurrency may increase CPU use. Adaptive mode sizes the next request from each stream's last speed. Fixed mode uses up to 2 MB per block. Uploads share an immutable 256 KiB buffer.
@@ -73,7 +73,7 @@ Short calibration adds up to 16 MB per direction on Cloudflare. LibreSpeed downl
 
 Adaptive Cloudflare downloads cap requests at 8 MB. If a larger-than-initial block returns HTTP 403, the remaining work uses the initial size of at most 2 MB. Another 403 on a small block stops the test. Test duration reports download_fallback when recovery was needed.
 
-For LibreSpeed supply the HTTPS directory containing garbage.php and empty.php, for example `https://your-server.example/backend`. Only use a server you control or have permission to test. No credentials, query strings or redirects. Allow POST requests up to 8 MB. LibreSpeed downloads use whole MiB blocks, so a small budget can reduce the number of active streams. Its download warm-up uses one MiB per warmed stream, limited to one stream per 8 MB of budget (minimum one). IPinfo still checks the public provider before and after the test.
+For LibreSpeed supply the HTTPS directory containing garbage.php and empty.php, for example `https://your-server.example/backend`. Only use a server you control or have permission to test. No credentials, query strings or redirects. Allow POST requests up to 2 MB. LibreSpeed downloads use whole MiB blocks, so a small budget can reduce the number of active streams. Its download warm-up uses one MiB per warmed stream, limited to one stream per 8 MB of budget (minimum one). IPinfo still checks the public provider before and after the test.
 
 **Test duration** measures elapsed seconds including provider checks, ping and warm-up, excluding queue time. **Test data used** counts completed download and upload test payload in decimal MB, including warm-up. It excludes transport overhead, replies to uploads, ping, provider lookups and failed attempts. It is not a billing counter. Attributes include raw bytes, seconds per direction, stream counts, server and profile. Values refer to the last successful run.
 
@@ -83,16 +83,18 @@ Parallel HTTPS transfers to the selected server estimate application throughput 
 
 Default transfer budget is 64 MB per direction (4–512 configurable), about 128 MB per completed test plus warmup and overhead. Consider data caps. Neither external service is guaranteed available.
 
-## Dansk
+### Optional server comparison
 
-Tilføj NetPulse én gang pr. forbindelse under Indstillinger → Enheder og tjenester. Vælg netværkskort, bekræft udbyderen, og vælg tidspunkt og interval. Standard er hver nat kl. 03.00. Brug Konfigurer til at ændre valgene. Prøv først en manuel test. Hvis reserveforbindelsen kun har en rute til antennen, skal værten også have en separat internetrute til trafik bundet til Wi-Fi. NetPulse ændrer ikke dine netværksindstillinger.
-
-Under **Konfigurer** kan du vælge Hurtig, Normal eller Præcis, antal parallelle forbindelser, adaptiv blokstørrelse og testudbyder. Vælg Cloudflare eller angiv din egen LibreSpeed-server. Kør en ny test for at udfylde Testvarighed og Testdata.
+Auto probes Cloudflare and your configured LibreSpeed server with a 1 MiB download and a 250 kB upload each. The fastest successful pair determines both directions for that run. This opt-in sends traffic to both servers. Selection bytes count toward warm-up. Server comparison uses dynamic concurrency for Auto streams without training across different endpoints. Select one fixed server for comparable history.
 
 ### Timing and recovery
 
-For each direction, Test duration attributes expose confirmed payload in complete one-second intervals (`*_intervals_mbps`). A block counts when its response is complete. These intervals include idle seconds within the profile window. Short runs can have no complete intervals. They measure application goodput, not physical link capacity. The upload wait estimate (`upload_max_response_wait_seconds`) is the longest time from the local writer resuming after its last chunk to response headers. Kernel buffering and network latency can affect it.
+Auto starts with up to four workers and increases concurrency toward its limit after successful transfers. Transport errors reduce concurrency. Manual counts remain fixed. Each request has a 10-second ceiling during measurement. Variable samples can extend the scheduling window by 1, 2 or 5 seconds respectively within the original data budget. The final drain allows up to three more seconds.
 
-The usual rate uses all confirmed bytes and elapsed time. When transfers finish at least two seconds after the profile window, the rate uses that entire window only if at least eight blocks completed and at least 90% of the attempted payload was confirmed within it. Late bytes still count toward data used. Compare `*_measured_bytes` and `*_measured_seconds` with total bytes and seconds.
+Test duration shows confirmed one-second intervals, including idle seconds. Downloads track chunk arrival and commit only after payload validation. Uploads count on completed responses. The maximum upload response wait estimates the time from local writer completion to response headers. Kernel buffering affects this estimate.
 
-During the measured phase, one timeout, server disconnect or connection reset per direction allows one replacement from remaining time and data budget. The failed reservation is spent. A second such error or fewer than eight successful blocks or less than 90% confirmed by volume fails the direction. Authentication, quota, route checks and validation errors are never relaxed. Warm-up and calibration remain strict. Affected directions show `*_degraded`, `*_timeouts`, `*_disconnects` and `*_retries` in Test duration. A warning appears in Test details and affected directions are excluded from learning.
+- **stable** uses complete seconds after the initial second when at least three remain, variation is at most 20% and the rate agrees with the full run within 10%.
+- **short** or **variable** uses total confirmed bytes over elapsed time. Small budgets on fast lines often produce short runs.
+- **degraded** flags recovered errors or a late cutoff. Late data counts toward usage. A cutoff requires at least eight completed blocks, at least 90% of attempted bytes inside the window and at least two seconds of drain time.
+
+A maximum of four transient errors per direction is allowed, fewer with low stream limits. Remaining budget funds replacements. Affected runs require at least eight confirmed blocks and 90% of attempted bytes for transport recovery. Oversized uploads (HTTP 413) consume their reservation and reduce subsequent block sizes. Warm-up and calibration tolerate at most one transient failure per four requests. Degraded directions do not train. Path mismatches abort the run.

@@ -28,6 +28,8 @@ def current(cfg, saved):
 
 def planned(cfg, state, key):
     """None requests one short calibration before the first full sample."""
+    if cfg.get("backend") == "auto":
+        return 16
     options = candidates(cfg, key)
     if len(options) == 1:
         return options[0]
@@ -42,6 +44,8 @@ def planned(cfg, state, key):
 
 def update(cfg, state, result):
     updated = current(cfg, state)
+    if cfg.get("backend") == "auto":
+        return updated
     for key, mode in stream_modes(cfg).items():
         if result.get(key + "_degraded") or mode != "auto" or key + "_streams" not in result:
             continue
