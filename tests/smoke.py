@@ -232,6 +232,27 @@ async def main():
             assert hass.states.get("sensor.backup_download").state == "90.0"
             assert hass.states.get("sensor.backup_speed").attributes["ping"] == 33
             assert set(hass.states.async_entity_ids()) == previous_ids
+        from custom_components.netpulse import iperf
+        # Preserve the existing VPN/Internet settings and entity identifiers.
+        previous_ids = set(hass.states.async_entity_ids())
+        previous = dict(vpn.options)
+        with patch.object(iperf, "validate", AsyncMock()) as validate:
+            edit = await options.async_init(vpn.entry_id)
+            await options.async_configure(edit["flow_id"], {
+                "name": "VPN", "interface": interface,
+                "measurement": {"backend": "iperf3"},
+                "private_test": {"iperf_host": "10.0.0.1"},
+            })
+            await hass.async_block_till_done()
+            validate.assert_awaited_once()
+        assert vpn.options == {**previous, "backend":"iperf3", "iperf_host":"10.0.0.1"}
+        with patch.object(iperf, "measure", AsyncMock(return_value={
+            "download":320,"upload":262,"ping":20,"method":"iperf3",
+            "download_streams":4,"upload_streams":4,"route_interface":"eth0"})):
+            await vpn.runtime_data.schedule(dt_util.now())
+        assert hass.states.get("sensor.vpn_download").state == "320"
+        assert hass.states.get("sensor.vpn_speed").attributes["upload"] == 262
+        assert set(hass.states.async_entity_ids()) == previous_ids
         await hass.config_entries.async_remove(vpn.entry_id)
         await hass.config_entries.async_remove(star.entry_id)
         await hass.config_entries.async_remove(e.entry_id)

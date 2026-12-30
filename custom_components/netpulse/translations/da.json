@@ -43,7 +43,16 @@
             "data_description": {
               "limit": "Behold loftet for den tidligere motor. Vælg LibreSpeed og 0 for at skifte permanent til CLI uden dataloft.",
               "server": "Tomt felt vælger automatisk Amsterdam eller Frankfurt. Sammenligning kræver en URL.",
-              "backend": "Asus Speed Test måler routerens aktive WAN. Brug en WAN-statusbetingelse ved flere forbindelser. Ingen ASN-/VPN-kontrol eller datagrænse. Kun tilgængelig med alle fem ASUS-entiteter. Starlink Speed Test bruger routerens lokale API på det valgte netværksinterface, også i Standby. WAN-statusbetingelse, VPN-kontrol og datagrænse anvendes ikke."
+              "backend": "Asus Speed Test måler routerens aktive WAN. Brug en WAN-statusbetingelse ved flere forbindelser. Ingen ASN-/VPN-kontrol eller datagrænse. Kun tilgængelig med alle fem ASUS-entiteter. Starlink Speed Test bruger routerens lokale API på det valgte netværksinterface, også i Standby. WAN-statusbetingelse, VPN-kontrol og datagrænse anvendes ikke. iPerf3 Speed Test måler den private rute til serveren i Privat iPerf3-test via verificeret SSH. Eksisterende internet-rutevalg og datagrænse bruges ikke til denne metode."
+            }
+          },
+          "private_test": {
+            "name": "Privat iPerf3-test",
+            "data": {
+              "iperf_host": "iPerf3-serverens private IPv4-adresse"
+            },
+            "data_description": {
+              "iperf_host": "Kræver SSH-nøgle og verificeret værtsnøgle i config/.netpulse/iperf3/<adresse>/. Se README."
             }
           }
         }
@@ -90,7 +99,16 @@
             "data_description": {
               "limit": "Behold loftet for den tidligere motor. Vælg LibreSpeed og 0 for at skifte permanent til CLI uden dataloft.",
               "server": "Tomt felt vælger automatisk Amsterdam eller Frankfurt. Sammenligning kræver en URL.",
-              "backend": "Asus Speed Test måler routerens aktive WAN. Brug en WAN-statusbetingelse ved flere forbindelser. Ingen ASN-/VPN-kontrol eller datagrænse. Kun tilgængelig med alle fem ASUS-entiteter. Starlink Speed Test bruger routerens lokale API på det valgte netværksinterface, også i Standby. WAN-statusbetingelse, VPN-kontrol og datagrænse anvendes ikke."
+              "backend": "Asus Speed Test måler routerens aktive WAN. Brug en WAN-statusbetingelse ved flere forbindelser. Ingen ASN-/VPN-kontrol eller datagrænse. Kun tilgængelig med alle fem ASUS-entiteter. Starlink Speed Test bruger routerens lokale API på det valgte netværksinterface, også i Standby. WAN-statusbetingelse, VPN-kontrol og datagrænse anvendes ikke. iPerf3 Speed Test måler den private rute til serveren i Privat iPerf3-test via verificeret SSH. Eksisterende internet-rutevalg og datagrænse bruges ikke til denne metode."
+            }
+          },
+          "private_test": {
+            "name": "Privat iPerf3-test",
+            "data": {
+              "iperf_host": "iPerf3-serverens private IPv4-adresse"
+            },
+            "data_description": {
+              "iperf_host": "Kræver SSH-nøgle og verificeret værtsnøgle i config/.netpulse/iperf3/<adresse>/. Se README."
             }
           }
         }
@@ -112,7 +130,9 @@
       "asus_unavailable": "ASUS-entiteterne mangler.",
       "asus_path": "Asus Speed Test kan ikke kontrollere en lokal IP, gateway eller VPN-udgang.",
       "starlink_duplicate": "Kun én forbindelse kan bruge Starlink Speed Test.",
-      "starlink_unavailable": "Starlink API er ikke tilgængeligt via det valgte netværksinterface."
+      "starlink_unavailable": "Starlink API er ikke tilgængeligt via det valgte netværksinterface.",
+      "iperf_host": "Angiv en privat IPv4-adresse (RFC 1918).",
+      "iperf_unavailable": "iPerf3, SSH-nøgle, værtsnøgle eller privat rute kunne ikke verificeres. Se README."
     },
     "abort": {
       "reconfigure_successful": "Opdateret"
@@ -162,7 +182,16 @@
             "data_description": {
               "limit": "Behold loftet for den tidligere motor. Vælg LibreSpeed og 0 for at skifte permanent til CLI uden dataloft.",
               "server": "Tomt felt vælger automatisk Amsterdam eller Frankfurt. Sammenligning kræver en URL.",
-              "backend": "Asus Speed Test måler routerens aktive WAN. Brug en WAN-statusbetingelse ved flere forbindelser. Ingen ASN-/VPN-kontrol eller datagrænse. Kun tilgængelig med alle fem ASUS-entiteter. Starlink Speed Test bruger routerens lokale API på det valgte netværksinterface, også i Standby. WAN-statusbetingelse, VPN-kontrol og datagrænse anvendes ikke."
+              "backend": "Asus Speed Test måler routerens aktive WAN. Brug en WAN-statusbetingelse ved flere forbindelser. Ingen ASN-/VPN-kontrol eller datagrænse. Kun tilgængelig med alle fem ASUS-entiteter. Starlink Speed Test bruger routerens lokale API på det valgte netværksinterface, også i Standby. WAN-statusbetingelse, VPN-kontrol og datagrænse anvendes ikke. iPerf3 Speed Test måler den private rute til serveren i Privat iPerf3-test via verificeret SSH. Eksisterende internet-rutevalg og datagrænse bruges ikke til denne metode."
+            }
+          },
+          "private_test": {
+            "name": "Privat iPerf3-test",
+            "data": {
+              "iperf_host": "iPerf3-serverens private IPv4-adresse"
+            },
+            "data_description": {
+              "iperf_host": "Kræver SSH-nøgle og verificeret værtsnøgle i config/.netpulse/iperf3/<adresse>/. Se README."
             }
           }
         }
@@ -184,7 +213,9 @@
       "asus_unavailable": "ASUS-entiteterne mangler.",
       "asus_path": "Asus Speed Test kan ikke kontrollere en lokal IP, gateway eller VPN-udgang.",
       "starlink_duplicate": "Kun én forbindelse kan bruge Starlink Speed Test.",
-      "starlink_unavailable": "Starlink API er ikke tilgængeligt via det valgte netværksinterface."
+      "starlink_unavailable": "Starlink API er ikke tilgængeligt via det valgte netværksinterface.",
+      "iperf_host": "Angiv en privat IPv4-adresse (RFC 1918).",
+      "iperf_unavailable": "iPerf3, SSH-nøgle, værtsnøgle eller privat rute kunne ikke verificeres. Se README."
     }
   },
   "entity": {
@@ -259,7 +290,8 @@
         "librespeed": "LibreSpeed",
         "auto": "Sammenlign begge",
         "asus": "Asus Speed Test",
-        "starlink": "Starlink Speed Test"
+        "starlink": "Starlink Speed Test",
+        "iperf3": "iPerf3 Speed Test"
       }
     }
   }

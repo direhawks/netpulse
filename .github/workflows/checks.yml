@@ -19,8 +19,14 @@ jobs:
         with:
           python-version: "3.13"
       - run: |
+          sudo apt-get update
+          echo "iperf3 iperf3/start_daemon boolean false" | sudo debconf-set-selections
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends iperf3 openssh-client
+          sudo systemctl stop iperf3.service 2>/dev/null || true
+          command -v iperf3
+          command -v ssh
           python3.13 -m venv "$RUNNER_TEMP/ha"
-          "$RUNNER_TEMP/ha/bin/pip" install homeassistant==2025.12.5 "grpcio>=1.60,<2" "protobuf>=4.25,<8"
+          "$RUNNER_TEMP/ha/bin/pip" install -r tests/requirements.txt
           "$RUNNER_TEMP/ha/bin/python" -m unittest discover -s tests -v
           PYTHONPATH=. "$RUNNER_TEMP/ha/bin/python" tests/smoke.py
   editor:
