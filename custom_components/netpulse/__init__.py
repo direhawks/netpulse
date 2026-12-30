@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import socket
-from datetime import time
+from datetime import time, timedelta
 from pathlib import Path
 
 import aiohttp
@@ -90,6 +90,9 @@ class Runner(DataUpdateCoordinator):
         self.task = None
         self.closed = False
         self.changed = False
+        self.asus_tasks = set()
+        self.asus_seen = None
+        self.asus_started = None
 
     async def start(self):
         saved = await self.store.async_load() or {}
@@ -98,6 +101,12 @@ class Runner(DataUpdateCoordinator):
             await self.store.async_save(saved)
         saved.pop("learning", None)
         self.async_set_updated_data(saved)
+        if self.cfg.get("backend") == asus.BACKEND:
+            self.asus_started = dt_util.utcnow().replace(microsecond=0)
+            self.asus_seen = asus.test_time(self.hass.states.get(asus.LAST_TEST))
+            self.config_entry.async_on_unload(async_track_state_change_event(
+                self.hass, [asus.LAST_TEST], self.asus_result_changed
+            ))
         if self.cfg["enabled"]:
             hours, minute, second = slots(self.cfg)
             self.config_entry.async_on_unload(
@@ -105,6 +114,72 @@ class Runner(DataUpdateCoordinator):
                     self.hass, self.schedule, hour=hours, minute=minute, second=second
                 )
             )
+
+    def asus_route(self):
+        """Require an explicit WAN guard when multiple connections are configured."""
+        asus.validate_path(self.cfg)
+        if not self.cfg.get("guard") and len(self.hass.config_entries.async_entries(DOMAIN)) > 1:
+            raise WrongPath("Asus Speed Test requires a WAN guard for multiple connections")
+
+    @callback
+    def asus_result_changed(self, event):
+        if self.closed:
+            return
+        stamp = asus.test_time(event.data.get("new_state"))
+        if stamp is None or (self.asus_seen is not None and stamp <= self.asus_seen):
+            return
+        previous = self.asus_seen
+        self.asus_seen = stamp
+        # Ignore a previously completed result restored at HA startup.
+        if stamp < self.asus_started:
+            return
+        # HA button state records the press before the actual service runs.
+        # Router UI tests have no such marker, so use a conservative window.
+        pressed = asus.test_time(self.hass.states.get(asus.BUTTON))
+        began = stamp - timedelta(seconds=asus.TIMEOUT)
+        if (pressed is not None and began <= pressed <= stamp
+                and (previous is None or pressed > previous)
+                and pressed >= self.asus_started):
+            began = pressed
+        task = self.config_entry.async_create_task(
+            self.hass, self.import_asus(stamp, began), "NetPulse ASUS result"
+        )
+        self.asus_tasks.add(task)
+        task.add_done_callback(self.asus_tasks.discard)
+
+    def external_guard(self, stamp, began):
+        self.asus_route()
+        if self.closed or asus.test_time(self.hass.states.get(asus.LAST_TEST)) != stamp:
+            raise WrongProvider
+        if self.cfg.get("guard"):
+            state = self.hass.states.get(self.cfg["guard"])
+            # Router UI tests have no observable start event. Conservatively
+            # require the WAN to have been stable throughout the possible test.
+            if (state is None or state.state != self.cfg["required_state"]
+                    or state.last_changed > began):
+                raise WrongProvider
+
+    async def import_asus(self, stamp, began):
+        """Observe results produced externally, without pressing the router button."""
+        try:
+            async with asyncio.timeout(asus.TIMEOUT):
+                result = await asus.collect(
+                    self.hass, lambda: self.external_guard(stamp, began), earliest=stamp
+                )
+            async with self.lock:
+                self.external_guard(stamp, began)
+                previous = self.data.get("when")
+                if previous and dt_util.parse_datetime(previous) >= stamp:
+                    return  # The scheduled/manual run already saved this result.
+                record = dict(self.data, status="ok", error_active=False, result=result,
+                              when=stamp.isoformat(), attempt=dt_util.utcnow().isoformat())
+                for key in ("skip_reason", "retry_at", "limited_service"):
+                    record.pop(key, None)
+                await self.store.async_save(record)
+                self.async_set_updated_data(record)
+        except (WrongProvider, WrongPath, TimeoutError):
+            return  # No trustworthy new result for this connection.
+        await self.notify(result)
 
     async def schedule(self, now):
         stamp = now.strftime("%Y-%m-%d %H:%M")
@@ -231,7 +306,11 @@ class Runner(DataUpdateCoordinator):
             record["attempt"] = dt_util.utcnow().isoformat()
             await self.store.async_save(record)
             self.async_set_updated_data(record)
-        if self.cfg.get("notify") and record["status"] == "ok":
+        if record["status"] == "ok":
+            await self.notify(result)
+
+    async def notify(self, result):
+        if self.cfg.get("notify"):
             await self.hass.services.async_call(
                 "script",
                 "turn_on",
@@ -262,6 +341,11 @@ async def async_unload_entry(hass, entry):
     if runner.task:
         runner.task.cancel()
         await asyncio.gather(runner.task, return_exceptions=True)
+    if runner.asus_tasks:
+        tasks = list(runner.asus_tasks)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     runner.closed = ok
     return ok

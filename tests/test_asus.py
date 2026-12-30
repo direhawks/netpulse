@@ -96,3 +96,57 @@ class AsusTests(IsolatedAsyncioTestCase):
             self.assertEqual(runner.data["result"], expected)
             self.assertEqual(runner.data["when"], self.now.isoformat())
             internet.assert_not_awaited()
+
+
+    async def test_external_import_unchanged_metrics_and_deduplication(self):
+        import asyncio
+        runner = object.__new__(Runner)
+        runner.hass = self.hass
+        runner.cfg = dict(self.cfg, backend="asus", guard="sensor.wan", required_state="active")
+        runner.closed = False
+        runner.lock = asyncio.Lock()
+        runner.store = AsyncMock()
+        runner.data = {"status": "ok", "when": self.before.isoformat(),
+                       "result": {"download": 500}, "slot": "night"}
+        runner.async_set_updated_data = lambda data: setattr(runner, "data", data)
+        self.states["sensor.wan"] = SimpleNamespace(state="active", last_changed=self.before)
+        # Router has confirmed a new test, although readings are unchanged
+        # and the integration did not report them again.
+        stamp = self.now
+        self.set_states(stamp, self.before)
+        began = stamp - timedelta(seconds=asus.TIMEOUT)
+        with patch.object(asus, "SETTLE", 0):
+            await runner.import_asus(stamp, began)
+            await runner.import_asus(stamp, began)
+        self.assertEqual(runner.data["result"]["download"], 941)
+        self.assertEqual(runner.data["when"], stamp.isoformat())
+        self.assertEqual(runner.data["slot"], "night")
+        runner.store.async_save.assert_awaited_once()
+        self.hass.services.async_call.assert_not_awaited()
+
+    async def test_external_import_checks_wan(self):
+        import asyncio
+        runner = object.__new__(Runner)
+        runner.hass = self.hass
+        runner.cfg = dict(self.cfg, backend="asus", guard="sensor.wan", required_state="active")
+        runner.closed = False
+        runner.lock = asyncio.Lock()
+        runner.store = AsyncMock()
+        runner.data = {"status": "ok", "when": self.before.isoformat(), "result": {"download": 500}}
+        runner.async_set_updated_data = lambda data: setattr(runner, "data", data)
+        self.set_states(self.now, self.now)
+        began = self.now - timedelta(seconds=asus.TIMEOUT)
+        for state in (
+            SimpleNamespace(state="standby", last_changed=self.before),
+            SimpleNamespace(state="active", last_changed=self.now),
+        ):
+            self.states["sensor.wan"] = state
+            with patch.object(asus, "SETTLE", 0):
+                await runner.import_asus(self.now, began)
+        runner.cfg.pop("guard")
+        self.hass.config_entries.async_entries.return_value = [object(), object()]
+        with patch.object(asus, "SETTLE", 0):
+            await runner.import_asus(self.now, began)
+        runner.store.async_save.assert_not_awaited()
+        self.assertEqual(runner.data["result"]["download"], 500)
+        self.hass.services.async_call.assert_not_awaited()

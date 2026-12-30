@@ -45,8 +45,10 @@ async def main():
         flow = hass.config_entries.flow
         step = await flow.async_init("netpulse", context={"source": "user"})
         interface = "eth0"
+        hass.states.async_set("binary_sensor.primary_wan", "on")
+        guard = {"guard": "binary_sensor.primary_wan", "required_state": "on"}
         step = await flow.async_configure(
-            step["flow_id"], {"interface": interface, "name": "Fiber", "network": {"asn": 123}}
+            step["flow_id"], {"interface": interface, "name": "Fiber", "network": {"asn": 123}, "schedule": guard}
         )
         await hass.async_block_till_done()
         e = step["result"]
@@ -81,7 +83,7 @@ async def main():
             st["flow_id"],
             {
                 "name": "Fiber", "interface": interface,
-                "schedule": {"hours": "6"},
+                "schedule": {"hours": "6", **guard},
                 "measurement": {"backend": "librespeed", "server": "https://example.org/backend/"},
             },
         )
@@ -159,13 +161,44 @@ async def main():
         assert e.options["backend"] == "asus"
         assert e.runtime_data.data["result"]["download"] == 500
         entity_ids = set(hass.states.async_entity_ids())
-        result = {"download": 941, "upload": 936.7, "ping": 3.8,
-                  "method": "asus", "router_test_time": dt_util.utcnow().isoformat()}
-        with patch.object(asus, "measure", AsyncMock(return_value=result)):
-            await e.runtime_data.run()
+        # The existing nightly schedule must still trigger the selected method.
+        async def fake_router_measure(*args):
+            hass.states.async_set(asus.BUTTON, dt_util.utcnow().isoformat())
+            for key, val in (("download", "941"), ("upload", "936.7"), ("ping", "3.8")):
+                hass.states.async_set(asus.METRICS[key], val)
+            stamp = dt_util.utcnow()
+            hass.states.async_set(asus.LAST_TEST, stamp.isoformat())
+            return {"download": 941, "upload": 936.7, "ping": 3.8,
+                    "method": "asus", "router_test_time": stamp.isoformat()}
+
+        with (patch.object(asus, "SETTLE", 0),
+              patch.object(asus, "measure", AsyncMock(side_effect=fake_router_measure)) as measure,
+              patch.object(e.runtime_data.store, "async_save",
+                           wraps=e.runtime_data.store.async_save) as save):
+            await e.runtime_data.schedule(dt_util.now())
+            await hass.async_block_till_done()
+            await asyncio.gather(*list(e.runtime_data.asus_tasks))
+            measure.assert_awaited_once()
+            assert save.await_count == 1, "scheduled and observed result must be saved once"
         assert hass.states.get("sensor.fiber_download").state == "941"
         assert hass.states.get("sensor.fiber_speed").attributes["ping"] == 3.8
         assert hass.states.get("sensor.fiber_speed").attributes["method"] == "asus"
+
+        # A direct HA ASUS button press updates existing dashboard entities
+        # without calling NetPulse's test runner or pressing the button again.
+        with patch.object(asus, "SETTLE", 0), patch.object(asus, "measure", AsyncMock()) as measure:
+            hass.states.async_set(asus.BUTTON, dt_util.utcnow().isoformat())
+            hass.states.async_set(asus.METRICS["download"], "940.603")
+            hass.states.async_set(asus.METRICS["upload"], "928.266")
+            hass.states.async_set(asus.METRICS["ping"], "3")
+            stamp = dt_util.utcnow()
+            hass.states.async_set(asus.LAST_TEST, stamp.isoformat())
+            await hass.async_block_till_done()
+            await asyncio.gather(*list(e.runtime_data.asus_tasks))
+            measure.assert_not_awaited()
+        assert hass.states.get("sensor.fiber_download").state == "940.603"
+        assert hass.states.get("sensor.fiber_speed").attributes["upload"] == 928.266
+        assert e.runtime_data.data["when"] == stamp.isoformat()
         edit = await options.async_init(e.entry_id)
         await options.async_configure(edit["flow_id"], {
             "name": "Fiber", "interface": interface,
@@ -173,7 +206,7 @@ async def main():
         })
         await hass.async_block_till_done()
         assert e.options["backend"] == "librespeed"
-        assert e.runtime_data.data["result"]["download"] == 941
+        assert e.runtime_data.data["result"]["download"] == 940.603
         assert set(hass.states.async_entity_ids()) == entity_ids
         await hass.config_entries.async_remove(vpn.entry_id)
         await hass.config_entries.async_remove(star.entry_id)
