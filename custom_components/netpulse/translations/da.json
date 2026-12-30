@@ -43,7 +43,7 @@
             "data_description": {
               "limit": "Behold loftet for den tidligere motor. Vælg LibreSpeed og 0 for at skifte permanent til CLI uden dataloft.",
               "server": "Tomt felt vælger automatisk Amsterdam eller Frankfurt. Sammenligning kræver en URL.",
-              "backend": "Asus Speed Test måler routerens aktive WAN. Brug en WAN-statusbetingelse ved flere forbindelser. Ingen ASN-/VPN-kontrol eller datagrænse. Kun tilgængelig med alle fem ASUS-entiteter."
+              "backend": "Asus Speed Test måler routerens aktive WAN. Brug en WAN-statusbetingelse ved flere forbindelser. Ingen ASN-/VPN-kontrol eller datagrænse. Kun tilgængelig med alle fem ASUS-entiteter. Starlink Speed Test bruger routerens lokale API på det valgte netværksinterface, også i Standby. WAN-statusbetingelse, VPN-kontrol og datagrænse anvendes ikke."
             }
           }
         }
@@ -90,7 +90,7 @@
             "data_description": {
               "limit": "Behold loftet for den tidligere motor. Vælg LibreSpeed og 0 for at skifte permanent til CLI uden dataloft.",
               "server": "Tomt felt vælger automatisk Amsterdam eller Frankfurt. Sammenligning kræver en URL.",
-              "backend": "Asus Speed Test måler routerens aktive WAN. Brug en WAN-statusbetingelse ved flere forbindelser. Ingen ASN-/VPN-kontrol eller datagrænse. Kun tilgængelig med alle fem ASUS-entiteter."
+              "backend": "Asus Speed Test måler routerens aktive WAN. Brug en WAN-statusbetingelse ved flere forbindelser. Ingen ASN-/VPN-kontrol eller datagrænse. Kun tilgængelig med alle fem ASUS-entiteter. Starlink Speed Test bruger routerens lokale API på det valgte netværksinterface, også i Standby. WAN-statusbetingelse, VPN-kontrol og datagrænse anvendes ikke."
             }
           }
         }
@@ -110,7 +110,9 @@
       "invalid_server": "Angiv en HTTPS-adresse til LibreSpeed-backend uden login eller parametre.",
       "invalid_limit": "Vælg 0 eller mindst 4 MB.",
       "asus_unavailable": "ASUS-entiteterne mangler.",
-      "asus_path": "Asus Speed Test kan ikke kontrollere en lokal IP, gateway eller VPN-udgang."
+      "asus_path": "Asus Speed Test kan ikke kontrollere en lokal IP, gateway eller VPN-udgang.",
+      "starlink_duplicate": "Kun én forbindelse kan bruge Starlink Speed Test.",
+      "starlink_unavailable": "Starlink API er ikke tilgængeligt via det valgte netværksinterface."
     },
     "abort": {
       "reconfigure_successful": "Opdateret"
@@ -160,7 +162,7 @@
             "data_description": {
               "limit": "Behold loftet for den tidligere motor. Vælg LibreSpeed og 0 for at skifte permanent til CLI uden dataloft.",
               "server": "Tomt felt vælger automatisk Amsterdam eller Frankfurt. Sammenligning kræver en URL.",
-              "backend": "Asus Speed Test måler routerens aktive WAN. Brug en WAN-statusbetingelse ved flere forbindelser. Ingen ASN-/VPN-kontrol eller datagrænse. Kun tilgængelig med alle fem ASUS-entiteter."
+              "backend": "Asus Speed Test måler routerens aktive WAN. Brug en WAN-statusbetingelse ved flere forbindelser. Ingen ASN-/VPN-kontrol eller datagrænse. Kun tilgængelig med alle fem ASUS-entiteter. Starlink Speed Test bruger routerens lokale API på det valgte netværksinterface, også i Standby. WAN-statusbetingelse, VPN-kontrol og datagrænse anvendes ikke."
             }
           }
         }
@@ -180,7 +182,9 @@
       "invalid_server": "Angiv en HTTPS-adresse til LibreSpeed-backend uden login eller parametre.",
       "invalid_limit": "Vælg 0 eller mindst 4 MB.",
       "asus_unavailable": "ASUS-entiteterne mangler.",
-      "asus_path": "Asus Speed Test kan ikke kontrollere en lokal IP, gateway eller VPN-udgang."
+      "asus_path": "Asus Speed Test kan ikke kontrollere en lokal IP, gateway eller VPN-udgang.",
+      "starlink_duplicate": "Kun én forbindelse kan bruge Starlink Speed Test.",
+      "starlink_unavailable": "Starlink API er ikke tilgængeligt via det valgte netværksinterface."
     }
   },
   "entity": {
@@ -254,7 +258,8 @@
         "cloudflare": "Cloudflare",
         "librespeed": "LibreSpeed",
         "auto": "Sammenlign begge",
-        "asus": "Asus Speed Test"
+        "asus": "Asus Speed Test",
+        "starlink": "Starlink Speed Test"
       }
     }
   }

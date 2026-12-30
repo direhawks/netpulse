@@ -208,6 +208,30 @@ async def main():
         assert e.options["backend"] == "librespeed"
         assert e.runtime_data.data["result"]["download"] == 940.603
         assert set(hass.states.async_entity_ids()) == entity_ids
+        # Select the local Starlink API from an existing backup entry without
+        # requiring an active ASUS WAN, ASN verification, or new entities.
+        from custom_components.netpulse import starlink
+        completed = starlink.Response().get_speedtest_status.status
+        completed.id = 42
+        completed.up.throughputs_mbps.extend([10, 20, 30])
+        completed.down.throughputs_mbps.extend([60, 90, 120])
+        previous_ids = set(hass.states.async_entity_ids())
+        with (patch.object(starlink, "status", AsyncMock(return_value=completed)),
+              patch.object(starlink, "latency", return_value=33)):
+            edit = await options.async_init(star.entry_id)
+            await options.async_configure(edit["flow_id"], {
+                "name": "Backup", "interface": interface,
+                "measurement": {"backend": "starlink"},
+            })
+            await hass.async_block_till_done()
+            assert star.options["backend"] == "starlink"
+            assert star.runtime_data.starlink_seen == 42
+            completed.id = 43
+            await star.runtime_data.poll_starlink(None)
+            assert star.runtime_data.data["result"]["router_test_id"] == 43
+            assert hass.states.get("sensor.backup_download").state == "90.0"
+            assert hass.states.get("sensor.backup_speed").attributes["ping"] == 33
+            assert set(hass.states.async_entity_ids()) == previous_ids
         await hass.config_entries.async_remove(vpn.entry_id)
         await hass.config_entries.async_remove(star.entry_id)
         await hass.config_entries.async_remove(e.entry_id)

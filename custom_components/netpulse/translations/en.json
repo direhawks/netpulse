@@ -43,7 +43,7 @@
             "data_description": {
               "limit": "Keep the cap to use the previous engine. Choose LibreSpeed and 0 to switch permanently to the uncapped CLI.",
               "server": "Leave blank for automatic selection between Amsterdam and Frankfurt. Comparison requires a URL.",
-              "backend": "Asus Speed Test measures the router's active WAN. Use a WAN guard with multiple connections. No ASN/VPN verification or data cap. Available when all five ASUS entities exist."
+              "backend": "Asus Speed Test measures the router's active WAN. Use a WAN guard with multiple connections. No ASN/VPN verification or data cap. Available when all five ASUS entities exist. Starlink Speed Test uses the router's local API on the selected interface, including in Standby. WAN guard, VPN checks and data cap do not apply."
             }
           }
         }
@@ -90,7 +90,7 @@
             "data_description": {
               "limit": "Keep the cap to use the previous engine. Choose LibreSpeed and 0 to switch permanently to the uncapped CLI.",
               "server": "Leave blank for automatic selection between Amsterdam and Frankfurt. Comparison requires a URL.",
-              "backend": "Asus Speed Test measures the router's active WAN. Use a WAN guard with multiple connections. No ASN/VPN verification or data cap. Available when all five ASUS entities exist."
+              "backend": "Asus Speed Test measures the router's active WAN. Use a WAN guard with multiple connections. No ASN/VPN verification or data cap. Available when all five ASUS entities exist. Starlink Speed Test uses the router's local API on the selected interface, including in Standby. WAN guard, VPN checks and data cap do not apply."
             }
           }
         }
@@ -110,7 +110,9 @@
       "invalid_server": "Enter a LibreSpeed HTTPS backend directory without credentials or parameters.",
       "invalid_limit": "Choose 0 or at least 4 MB.",
       "asus_unavailable": "The ASUS speed test entities are missing.",
-      "asus_path": "Asus Speed Test cannot verify a local source IP, gateway or VPN exit."
+      "asus_path": "Asus Speed Test cannot verify a local source IP, gateway or VPN exit.",
+      "starlink_duplicate": "Only one connection can use Starlink Speed Test.",
+      "starlink_unavailable": "Starlink API is not reachable through the selected interface."
     },
     "abort": {
       "reconfigure_successful": "Updated"
@@ -160,7 +162,7 @@
             "data_description": {
               "limit": "Keep the cap to use the previous engine. Choose LibreSpeed and 0 to switch permanently to the uncapped CLI.",
               "server": "Leave blank for automatic selection between Amsterdam and Frankfurt. Comparison requires a URL.",
-              "backend": "Asus Speed Test measures the router's active WAN. Use a WAN guard with multiple connections. No ASN/VPN verification or data cap. Available when all five ASUS entities exist."
+              "backend": "Asus Speed Test measures the router's active WAN. Use a WAN guard with multiple connections. No ASN/VPN verification or data cap. Available when all five ASUS entities exist. Starlink Speed Test uses the router's local API on the selected interface, including in Standby. WAN guard, VPN checks and data cap do not apply."
             }
           }
         }
@@ -180,7 +182,9 @@
       "invalid_server": "Enter a LibreSpeed HTTPS backend directory without credentials or parameters.",
       "invalid_limit": "Choose 0 or at least 4 MB.",
       "asus_unavailable": "The ASUS speed test entities are missing.",
-      "asus_path": "Asus Speed Test cannot verify a local source IP, gateway or VPN exit."
+      "asus_path": "Asus Speed Test cannot verify a local source IP, gateway or VPN exit.",
+      "starlink_duplicate": "Only one connection can use Starlink Speed Test.",
+      "starlink_unavailable": "Starlink API is not reachable through the selected interface."
     }
   },
   "entity": {
@@ -254,7 +258,8 @@
         "cloudflare": "Cloudflare",
         "librespeed": "LibreSpeed",
         "auto": "Compare both",
-        "asus": "Asus Speed Test"
+        "asus": "Asus Speed Test",
+        "starlink": "Starlink Speed Test"
       }
     }
   }

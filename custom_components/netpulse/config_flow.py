@@ -10,7 +10,7 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector as sel
 from yarl import URL
 
-from . import DOMAIN, asus
+from . import DOMAIN, asus, starlink
 from .engine import detect
 from .routing import PATH_KEYS, WrongPath, exit_target, ipv4
 
@@ -38,7 +38,7 @@ def form(names, values, router=False):
             k, description={"suggested_value": values[k]} if values.get(k) else {}
         )
 
-    backends = ["librespeed", "cloudflare", "auto"]
+    backends = ["librespeed", "cloudflare", "auto", starlink.BACKEND]
     if router or values.get("backend") == asus.BACKEND:
         backends.append(asus.BACKEND)
     return vol.Schema(
@@ -80,9 +80,6 @@ GROUPS = {
 
 def menu(names, values, errors, router=False):
     fields = form(names, values, router).schema
-    # Only offer legacy settings on entries still using them.
-    if not router and values.get("backend", "cloudflare" if values else "librespeed") == "librespeed":
-        fields = {k: v for k, v in fields.items() if k != "backend"}
     if not values.get("limit", 64 if values else 0):
         fields = {k: v for k, v in fields.items() if k != "limit"}
     layout = {k: v for k, v in fields.items() if k in ("name", "interface", "enabled")}
@@ -125,7 +122,11 @@ class Settings:
             values = unpack(names, old, user_input, router)
             cfg = {**values, "name": values["name"].strip()}
             is_router = cfg["backend"] == asus.BACKEND
-            if is_router:
+            is_starlink = cfg["backend"] == starlink.BACKEND
+            if is_starlink:
+                if not cfg.get("server") and old.get("server"):
+                    cfg["server"] = old["server"]
+            elif is_router:
                 if not cfg.get("server") and old.get("server"):
                     cfg["server"] = old["server"]
                 if not router and old.get("backend") != asus.BACKEND:
@@ -137,7 +138,7 @@ class Settings:
                     errors["server"] = "invalid_server"
             else:
                 cfg.pop("server", None)
-            if not is_router and 0 < cfg["limit"] < 4:
+            if not (is_router or is_starlink) and 0 < cfg["limit"] < 4:
                 errors["limit"] = "invalid_limit"
             if not cfg["name"] or (not is_router and cfg["interface"] not in names):
                 errors["base"] = "invalid"
@@ -167,6 +168,21 @@ class Settings:
             ):
                 errors["base"] = "duplicate"
             if not errors:
+                if is_starlink:
+                    if any(e.entry_id != getattr(entry, "entry_id", None)
+                           and e.options.get("backend") == starlink.BACKEND
+                           for e in self.hass.config_entries.async_entries(DOMAIN)):
+                        errors["backend"] = "starlink_duplicate"
+                    else:
+                        try:
+                            await starlink.status(cfg)
+                        except (WrongPath, starlink.StarlinkError, TimeoutError):
+                            errors["backend"] = "starlink_unavailable"
+                        else:
+                            return self.finish(cfg)
+                    return self.async_show_form(
+                        step_id=step, data_schema=menu(names, cfg, errors, router), errors=errors
+                    )
                 if is_router:
                     return self.finish(cfg)
                 if not cfg["asn"]:
