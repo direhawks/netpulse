@@ -13,13 +13,14 @@ from homeassistant.core import callback
 from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_time_change,
+    async_track_time_interval,
 )
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
-from . import asus, cli, librespeed, quota
+from . import asus, cli, librespeed, quota, starlink
 from .engine import WrongProvider, measure
 from .routing import WrongPath, path_identity
 
@@ -59,6 +60,8 @@ def failure_reason(exc):
     """Never expose arbitrary exception text, URLs, headers or credentials."""
     if isinstance(exc, RuntimeError) and str(exc) == "ASUS speed test unavailable":
         return str(exc)
+    if isinstance(exc, starlink.StarlinkError):
+        return str(exc)
     if isinstance(exc, cli.CLIError):
         return str(exc)
     if isinstance(exc, aiohttp.ClientResponseError):
@@ -93,6 +96,9 @@ class Runner(DataUpdateCoordinator):
         self.asus_tasks = set()
         self.asus_seen = None
         self.asus_started = None
+        self.starlink_seen = None
+        self.starlink_running = None
+        self.starlink_task = None
 
     async def start(self):
         saved = await self.store.async_load() or {}
@@ -107,6 +113,11 @@ class Runner(DataUpdateCoordinator):
             self.config_entry.async_on_unload(async_track_state_change_event(
                 self.hass, [asus.LAST_TEST], self.asus_result_changed
             ))
+        if self.cfg.get("backend") == starlink.BACKEND:
+            self.config_entry.async_on_unload(async_track_time_interval(
+                self.hass, self.poll_starlink, timedelta(seconds=starlink.POLL)
+            ))
+            await self.poll_starlink(None)
         if self.cfg["enabled"]:
             hours, minute, second = slots(self.cfg)
             self.config_entry.async_on_unload(
@@ -181,6 +192,49 @@ class Runner(DataUpdateCoordinator):
             return  # No trustworthy new result for this connection.
         await self.notify(result)
 
+    async def poll_starlink(self, _now):
+        if self.closed or self.task or self.starlink_task or self.lock.locked():
+            return
+        self.starlink_task = self.config_entry.async_create_task(
+            self.hass, self.import_starlink(), "NetPulse Starlink result"
+        )
+        try:
+            await self.starlink_task
+        finally:
+            self.starlink_task = None
+
+    async def import_starlink(self):
+        # The endpoint belongs to Starlink, independently of ASUS's active WAN.
+        # Poll only the local API, never trigger another test here.
+        try:
+            async with self.lock:
+                if self.closed or self.task:
+                    return
+                current = await starlink.status(self.cfg)
+                if current.running:
+                    self.starlink_running = current.id
+                    return
+                previous = self.starlink_seen
+                self.starlink_seen = current.id
+                observed_running = self.starlink_running is not None
+                self.starlink_running = None
+                if not current.id or (previous is None and not observed_running):
+                    return  # On first observation ignore an undated old result.
+                if (previous == current.id and not observed_running
+                        or (self.data.get("result") or {}).get("router_test_id") == current.id):
+                    return
+                result = starlink.result(self.hass, current)
+                now = dt_util.utcnow().isoformat()
+                record = dict(self.data, status="ok", error_active=False, result=result,
+                              when=now, attempt=now)
+                for key in ("skip_reason", "retry_at", "limited_service"):
+                    record.pop(key, None)
+                await self.store.async_save(record)
+                self.async_set_updated_data(record)
+        except (WrongPath, starlink.StarlinkError, TimeoutError):
+            return
+        await self.notify(result)
+
     async def schedule(self, now):
         stamp = now.strftime("%Y-%m-%d %H:%M")
         if self.data.get("slot") != stamp:
@@ -250,12 +304,16 @@ class Runner(DataUpdateCoordinator):
             }
             remove = None
             try:
-                if self.cfg.get("guard"):
+                if self.cfg.get("guard") and diagnostic["backend"] != starlink.BACKEND:
                     remove = async_track_state_change_event(
                         self.hass, [self.cfg["guard"]], self.track
                     )
                 if diagnostic["backend"] == asus.BACKEND:
                     result = await asus.measure(self.hass, self.cfg, self.guard, diagnostic)
+                elif diagnostic["backend"] == starlink.BACKEND:
+                    result = await starlink.measure(self.hass, self.cfg, diagnostic)
+                    self.starlink_seen = result["router_test_id"]
+                    self.starlink_running = None
                 else:
                     result = await measure(self.cfg, self.guard, diagnostic, preferred,
                                            cache=self.hass.config.path(".netpulse"))
@@ -341,6 +399,9 @@ async def async_unload_entry(hass, entry):
     if runner.task:
         runner.task.cancel()
         await asyncio.gather(runner.task, return_exceptions=True)
+    if runner.starlink_task:
+        runner.starlink_task.cancel()
+        await asyncio.gather(runner.starlink_task, return_exceptions=True)
     if runner.asus_tasks:
         tasks = list(runner.asus_tasks)
         for task in tasks:

@@ -36,7 +36,7 @@ class CLITests(IsolatedAsyncioTestCase):
         for cfg in ({}, CFG):
             schema = menu(["eth0"], cfg, {})
             fields = next(v for k, v in schema.schema.items() if k == "measurement")
-            self.assertEqual({str(k) for k in fields.schema.schema}, {"server"})
+            self.assertEqual({str(k) for k in fields.schema.schema}, {"server", "backend"})
         old = dict(CFG, backend="cloudflare", limit=512, profile="normal", source_ip="10.0.0.3")
         cfg = unpack(["eth0"], old, {"name": "WAN", "interface": "eth0"})
         for key in old:

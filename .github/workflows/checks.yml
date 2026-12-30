@@ -20,7 +20,7 @@ jobs:
           python-version: "3.13"
       - run: |
           python3.13 -m venv "$RUNNER_TEMP/ha"
-          "$RUNNER_TEMP/ha/bin/pip" install homeassistant==2025.12.5
+          "$RUNNER_TEMP/ha/bin/pip" install homeassistant==2025.12.5 "grpcio>=1.60,<2" "protobuf>=4.25,<8"
           "$RUNNER_TEMP/ha/bin/python" -m unittest discover -s tests -v
           PYTHONPATH=. "$RUNNER_TEMP/ha/bin/python" tests/smoke.py
   editor:

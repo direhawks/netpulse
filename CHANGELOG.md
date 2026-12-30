@@ -1,3 +1,9 @@
+## NetPulse 2.5.0
+
+- Add Starlink Speed Test through the local router gRPC API. Validate the existing route without modifying it.
+- Schedule native tests in Active and Standby; observe external tests with low-frequency local status queries. Reject old, incomplete, duplicate and timed-out results.
+- Show mean throughput from raw router samples and the official Starlink integration's fresh PoP latency when available. Preserve existing entities, dashboard and other backends.
+
 ## NetPulse 2.4.1
 
 - Observe completed ASUS speed tests from the router UI, the Home Assistant button or NetPulse and import new readings into existing sensors once.
