@@ -1,3 +1,9 @@
+## NetPulse 2.4.1
+
+- Observe completed ASUS speed tests from the router UI, the Home Assistant button or NetPulse and import new readings into existing sensors once.
+- Preserve scheduled ASUS tests, manual test behaviour, connection history and dashboard design. Do not trigger a second test when observing a result.
+- Validate WAN guards and reject ambiguous external measurements when multiple connections do not have a guard.
+
 ## NetPulse 2.4.0
 
 - Add optional Asus Speed Test using the router's Home Assistant button and four sensors, detected automatically.
