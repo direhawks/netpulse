@@ -20,7 +20,9 @@ New and existing uncapped LibreSpeed connections run the [official LibreSpeed CL
 - **Network and VPN** checks the provider, source address, gateway and expected exit.
 - **Test server** accepts an optional HTTPS backend. Leave blank for Amsterdam or Frankfurt.
 
-Existing Cloudflare, Compare both and capped entries keep their settings. Only these entries show the corresponding legacy controls. To opt in permanently, select LibreSpeed if shown and set any existing cap to 0. Check **Test duration** for `method: librespeed_cli` and `cli_version: 1.0.15`. Failed CLI runs never silently switch engines.
+**Asus Speed Test** is available in the existing connection's Test server settings when Home Assistant has `button.speed_test_run`, `sensor.speed_test_download`, `sensor.speed_test_upload`, `sensor.speed_test_latency` and `sensor.speed_test_last_test`. It runs directly on the router, waits up to three minutes for a fresh result and updates the existing NetPulse Speed, Download, Upload, Ping and Last test sensors without changing entity IDs or dashboard settings. It measures the router's active WAN; use the existing WAN guard for dual-WAN connections. It cannot verify a custom host/VPN route, ASN or enforce a cap. Jitter, packet loss and transferred data are not supplied by ASUS and remain unknown.
+
+Existing Cloudflare, Compare both and capped entries keep their settings. Legacy controls remain hidden on ordinary uncapped LibreSpeed entries unless ASUS is available. To opt in permanently, select LibreSpeed if shown and set any existing cap to 0. Check **Test duration** for `method: librespeed_cli` and `cli_version: 1.0.15`. Failed CLI runs never silently switch engines.
 
 [Measurement methods, data usage and privacy](docs/integration.md#measurement-methods)
 

@@ -42,7 +42,8 @@
             },
             "data_description": {
               "limit": "Behold loftet for den tidligere motor. Vælg LibreSpeed og 0 for at skifte permanent til CLI uden dataloft.",
-              "server": "Tomt felt vælger automatisk Amsterdam eller Frankfurt. Sammenligning kræver en URL."
+              "server": "Tomt felt vælger automatisk Amsterdam eller Frankfurt. Sammenligning kræver en URL.",
+              "backend": "Asus Speed Test måler routerens aktive WAN. Brug en WAN-statusbetingelse ved flere forbindelser. Ingen ASN-/VPN-kontrol eller datagrænse. Kun tilgængelig med alle fem ASUS-entiteter."
             }
           }
         }
@@ -88,7 +89,8 @@
             },
             "data_description": {
               "limit": "Behold loftet for den tidligere motor. Vælg LibreSpeed og 0 for at skifte permanent til CLI uden dataloft.",
-              "server": "Tomt felt vælger automatisk Amsterdam eller Frankfurt. Sammenligning kræver en URL."
+              "server": "Tomt felt vælger automatisk Amsterdam eller Frankfurt. Sammenligning kræver en URL.",
+              "backend": "Asus Speed Test måler routerens aktive WAN. Brug en WAN-statusbetingelse ved flere forbindelser. Ingen ASN-/VPN-kontrol eller datagrænse. Kun tilgængelig med alle fem ASUS-entiteter."
             }
           }
         }
@@ -106,7 +108,9 @@
       "required_ip": "Angiv forventet offentlig IPv4 eller DynDNS-navn ved gatewaykontrol.",
       "wrong_path": "Forkert offentlig IP eller gateway. Kontrollér VPN-ruten.",
       "invalid_server": "Angiv en HTTPS-adresse til LibreSpeed-backend uden login eller parametre.",
-      "invalid_limit": "Vælg 0 eller mindst 4 MB."
+      "invalid_limit": "Vælg 0 eller mindst 4 MB.",
+      "asus_unavailable": "ASUS-entiteterne mangler.",
+      "asus_path": "Asus Speed Test kan ikke kontrollere en lokal IP, gateway eller VPN-udgang."
     },
     "abort": {
       "reconfigure_successful": "Opdateret"
@@ -155,7 +159,8 @@
             },
             "data_description": {
               "limit": "Behold loftet for den tidligere motor. Vælg LibreSpeed og 0 for at skifte permanent til CLI uden dataloft.",
-              "server": "Tomt felt vælger automatisk Amsterdam eller Frankfurt. Sammenligning kræver en URL."
+              "server": "Tomt felt vælger automatisk Amsterdam eller Frankfurt. Sammenligning kræver en URL.",
+              "backend": "Asus Speed Test måler routerens aktive WAN. Brug en WAN-statusbetingelse ved flere forbindelser. Ingen ASN-/VPN-kontrol eller datagrænse. Kun tilgængelig med alle fem ASUS-entiteter."
             }
           }
         }
@@ -173,7 +178,9 @@
       "required_ip": "Angiv forventet offentlig IPv4 eller DynDNS-navn ved gatewaykontrol.",
       "wrong_path": "Forkert offentlig IP eller gateway. Kontrollér VPN-ruten.",
       "invalid_server": "Angiv en HTTPS-adresse til LibreSpeed-backend uden login eller parametre.",
-      "invalid_limit": "Vælg 0 eller mindst 4 MB."
+      "invalid_limit": "Vælg 0 eller mindst 4 MB.",
+      "asus_unavailable": "ASUS-entiteterne mangler.",
+      "asus_path": "Asus Speed Test kan ikke kontrollere en lokal IP, gateway eller VPN-udgang."
     }
   },
   "entity": {
@@ -246,7 +253,8 @@
       "options": {
         "cloudflare": "Cloudflare",
         "librespeed": "LibreSpeed",
-        "auto": "Sammenlign begge"
+        "auto": "Sammenlign begge",
+        "asus": "Asus Speed Test"
       }
     }
   }

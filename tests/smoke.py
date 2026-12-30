@@ -145,6 +145,36 @@ async def main():
         })
         await hass.async_block_till_done()
         assert dict(vpn.options) == {**previous, "hours": "6"}
+        # Test switching an existing dashboard entry to ASUS, then back.
+        from custom_components.netpulse import asus
+        from homeassistant.util import dt as dt_util
+        for entity in asus.ENTITIES:
+            hass.states.async_set(entity, "unknown")
+        edit = await options.async_init(e.entry_id)
+        await options.async_configure(edit["flow_id"], {
+            "name": "Fiber", "interface": interface,
+            "measurement": {"backend": "asus", "server": e.options["server"]},
+        })
+        await hass.async_block_till_done()
+        assert e.options["backend"] == "asus"
+        assert e.runtime_data.data["result"]["download"] == 500
+        entity_ids = set(hass.states.async_entity_ids())
+        result = {"download": 941, "upload": 936.7, "ping": 3.8,
+                  "method": "asus", "router_test_time": dt_util.utcnow().isoformat()}
+        with patch.object(asus, "measure", AsyncMock(return_value=result)):
+            await e.runtime_data.run()
+        assert hass.states.get("sensor.fiber_download").state == "941"
+        assert hass.states.get("sensor.fiber_speed").attributes["ping"] == 3.8
+        assert hass.states.get("sensor.fiber_speed").attributes["method"] == "asus"
+        edit = await options.async_init(e.entry_id)
+        await options.async_configure(edit["flow_id"], {
+            "name": "Fiber", "interface": interface,
+            "measurement": {"backend": "librespeed", "server": e.options["server"]},
+        })
+        await hass.async_block_till_done()
+        assert e.options["backend"] == "librespeed"
+        assert e.runtime_data.data["result"]["download"] == 941
+        assert set(hass.states.async_entity_ids()) == entity_ids
         await hass.config_entries.async_remove(vpn.entry_id)
         await hass.config_entries.async_remove(star.entry_id)
         await hass.config_entries.async_remove(e.entry_id)

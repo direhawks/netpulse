@@ -42,7 +42,8 @@
             },
             "data_description": {
               "limit": "Keep the cap to use the previous engine. Choose LibreSpeed and 0 to switch permanently to the uncapped CLI.",
-              "server": "Leave blank for automatic selection between Amsterdam and Frankfurt. Comparison requires a URL."
+              "server": "Leave blank for automatic selection between Amsterdam and Frankfurt. Comparison requires a URL.",
+              "backend": "Asus Speed Test measures the router's active WAN. Use a WAN guard with multiple connections. No ASN/VPN verification or data cap. Available when all five ASUS entities exist."
             }
           }
         }
@@ -88,7 +89,8 @@
             },
             "data_description": {
               "limit": "Keep the cap to use the previous engine. Choose LibreSpeed and 0 to switch permanently to the uncapped CLI.",
-              "server": "Leave blank for automatic selection between Amsterdam and Frankfurt. Comparison requires a URL."
+              "server": "Leave blank for automatic selection between Amsterdam and Frankfurt. Comparison requires a URL.",
+              "backend": "Asus Speed Test measures the router's active WAN. Use a WAN guard with multiple connections. No ASN/VPN verification or data cap. Available when all five ASUS entities exist."
             }
           }
         }
@@ -106,7 +108,9 @@
       "required_ip": "Enter the expected public IPv4 or dynamic DNS hostname when checking a gateway.",
       "wrong_path": "Public IP or gateway mismatch. Check VPN routing.",
       "invalid_server": "Enter a LibreSpeed HTTPS backend directory without credentials or parameters.",
-      "invalid_limit": "Choose 0 or at least 4 MB."
+      "invalid_limit": "Choose 0 or at least 4 MB.",
+      "asus_unavailable": "The ASUS speed test entities are missing.",
+      "asus_path": "Asus Speed Test cannot verify a local source IP, gateway or VPN exit."
     },
     "abort": {
       "reconfigure_successful": "Updated"
@@ -155,7 +159,8 @@
             },
             "data_description": {
               "limit": "Keep the cap to use the previous engine. Choose LibreSpeed and 0 to switch permanently to the uncapped CLI.",
-              "server": "Leave blank for automatic selection between Amsterdam and Frankfurt. Comparison requires a URL."
+              "server": "Leave blank for automatic selection between Amsterdam and Frankfurt. Comparison requires a URL.",
+              "backend": "Asus Speed Test measures the router's active WAN. Use a WAN guard with multiple connections. No ASN/VPN verification or data cap. Available when all five ASUS entities exist."
             }
           }
         }
@@ -173,7 +178,9 @@
       "required_ip": "Enter the expected public IPv4 or dynamic DNS hostname when checking a gateway.",
       "wrong_path": "Public IP or gateway mismatch. Check VPN routing.",
       "invalid_server": "Enter a LibreSpeed HTTPS backend directory without credentials or parameters.",
-      "invalid_limit": "Choose 0 or at least 4 MB."
+      "invalid_limit": "Choose 0 or at least 4 MB.",
+      "asus_unavailable": "The ASUS speed test entities are missing.",
+      "asus_path": "Asus Speed Test cannot verify a local source IP, gateway or VPN exit."
     }
   },
   "entity": {
@@ -246,7 +253,8 @@
       "options": {
         "cloudflare": "Cloudflare",
         "librespeed": "LibreSpeed",
-        "auto": "Compare both"
+        "auto": "Compare both",
+        "asus": "Asus Speed Test"
       }
     }
   }
