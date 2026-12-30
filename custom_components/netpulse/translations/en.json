@@ -52,7 +52,7 @@
               "iperf_host": "iPerf3 server private IPv4 address"
             },
             "data_description": {
-              "iperf_host": "Requires SSH key and pinned host key in config/.netpulse/iperf3/<address>/. See README."
+              "iperf_host": "Requires an SSH key and pinned host key in config/.netpulse/iperf3/ in a folder named after the server IP address. See README."
             }
           }
         }
@@ -108,7 +108,7 @@
               "iperf_host": "iPerf3 server private IPv4 address"
             },
             "data_description": {
-              "iperf_host": "Requires SSH key and pinned host key in config/.netpulse/iperf3/<address>/. See README."
+              "iperf_host": "Requires an SSH key and pinned host key in config/.netpulse/iperf3/ in a folder named after the server IP address. See README."
             }
           }
         }
@@ -191,7 +191,7 @@
               "iperf_host": "iPerf3 server private IPv4 address"
             },
             "data_description": {
-              "iperf_host": "Requires SSH key and pinned host key in config/.netpulse/iperf3/<address>/. See README."
+              "iperf_host": "Requires an SSH key and pinned host key in config/.netpulse/iperf3/ in a folder named after the server IP address. See README."
             }
           }
         }

@@ -9,5 +9,5 @@
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "requirements": ["grpcio>=1.60,<2", "protobuf>=4.25,<8"],
-  "version": "2.6.0"
+  "version": "2.6.1"
 }

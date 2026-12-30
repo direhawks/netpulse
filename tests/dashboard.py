@@ -20,6 +20,10 @@ for lang in ("da", "en"):
     for group in step["sections"].values():
         assert group["name"] and fields.isdisjoint(group["data"])
         fields.update(group["data"])
+        # Plain configuration descriptions are parsed by the frontend message
+        # formatter. Raw angle brackets are interpreted as rich-text tags.
+        for description in group.get("data_description", {}).values():
+            assert "<" not in description and ">" not in description, (lang, description)
     assert fields == {
         "name",
         "interface",

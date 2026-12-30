@@ -1,3 +1,9 @@
+## NetPulse 2.6.1
+
+- Fix the English and Danish iPerf3 private address help text so Home Assistant no longer reports UNCLOSED_TAG.
+- Add a regression assertion for plain configuration descriptions. No changes to measurement logic, routing, dashboard or stored readings.
+- Pause routine Python test-dependency version PRs while retaining security update eligibility and GitHub Actions monitoring.
+
 ## NetPulse 2.6.0
 
 - Add iPerf3 Speed Test for direct private VPN/LAN throughput using an on-demand SSH-controlled server, ten seconds and four TCP streams each way.
