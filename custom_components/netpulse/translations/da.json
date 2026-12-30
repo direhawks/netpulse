@@ -52,7 +52,7 @@
               "iperf_host": "iPerf3-serverens private IPv4-adresse"
             },
             "data_description": {
-              "iperf_host": "Kræver SSH-nøgle og verificeret værtsnøgle i config/.netpulse/iperf3/<adresse>/. Se README."
+              "iperf_host": "Kræver en SSH-nøgle og en verificeret værtsnøgle i mappen config/.netpulse/iperf3/ efterfulgt af serverens IP-adresse. Se README."
             }
           }
         }
@@ -108,7 +108,7 @@
               "iperf_host": "iPerf3-serverens private IPv4-adresse"
             },
             "data_description": {
-              "iperf_host": "Kræver SSH-nøgle og verificeret værtsnøgle i config/.netpulse/iperf3/<adresse>/. Se README."
+              "iperf_host": "Kræver en SSH-nøgle og en verificeret værtsnøgle i mappen config/.netpulse/iperf3/ efterfulgt af serverens IP-adresse. Se README."
             }
           }
         }
@@ -191,7 +191,7 @@
               "iperf_host": "iPerf3-serverens private IPv4-adresse"
             },
             "data_description": {
-              "iperf_host": "Kræver SSH-nøgle og verificeret værtsnøgle i config/.netpulse/iperf3/<adresse>/. Se README."
+              "iperf_host": "Kræver en SSH-nøgle og en verificeret værtsnøgle i mappen config/.netpulse/iperf3/ efterfulgt af serverens IP-adresse. Se README."
             }
           }
         }
