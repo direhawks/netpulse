@@ -10,7 +10,7 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector as sel
 from yarl import URL
 
-from . import DOMAIN
+from . import DOMAIN, asus
 from .engine import detect
 from .routing import PATH_KEYS, WrongPath, exit_target, ipv4
 
@@ -29,7 +29,7 @@ def backend_url(raw):
     return str(url).rstrip("/")
 
 
-def form(names, values):
+def form(names, values, router=False):
     def req(k, d):
         return vol.Required(k, default=values.get(k, d))
 
@@ -38,6 +38,9 @@ def form(names, values):
             k, description={"suggested_value": values[k]} if values.get(k) else {}
         )
 
+    backends = ["librespeed", "cloudflare", "auto"]
+    if router or values.get("backend") == asus.BACKEND:
+        backends.append(asus.BACKEND)
     return vol.Schema(
         {
             req("name", ""): str,
@@ -51,7 +54,7 @@ def form(names, values):
                 {"options": [str(i) for i in [1, 2, 3, 4, 6, 8, 12, 24]]}
             ),
             req("backend", "cloudflare" if values else "librespeed"): sel.SelectSelector(
-                {"translation_key": "backend", "options": ["librespeed", "cloudflare", "auto"]}
+                {"translation_key": "backend", "options": backends}
             ),
             opt("server"): str,
             req("limit", 64 if values else 0): vol.All(vol.Coerce(int), vol.Range(min=0, max=10000)),
@@ -75,10 +78,10 @@ GROUPS = {
 }
 
 
-def menu(names, values, errors):
-    fields = form(names, values).schema
+def menu(names, values, errors, router=False):
+    fields = form(names, values, router).schema
     # Only offer legacy settings on entries still using them.
-    if values.get("backend", "cloudflare" if values else "librespeed") == "librespeed":
+    if not router and values.get("backend", "cloudflare" if values else "librespeed") == "librespeed":
         fields = {k: v for k, v in fields.items() if k != "backend"}
     if not values.get("limit", 64 if values else 0):
         fields = {k: v for k, v in fields.items() if k != "limit"}
@@ -92,14 +95,14 @@ def menu(names, values, errors):
     return vol.Schema(layout)
 
 
-def unpack(names, old, submitted):
+def unpack(names, old, submitted, router=False):
     flat = dict(submitted)
     for group, keys in GROUPS.items():
         if group in flat:
             flat.update(flat.pop(group))
         else:
             flat.update({k: old[k] for k in keys if k in old})
-    cfg = form(names, old)(flat)
+    cfg = form(names, old, router or flat.get("backend") == asus.BACKEND)(flat)
     # Keep retired preferences for rollback, never apply them to the new engine.
     for key in ("profile", "streams", "upload_streams", "adaptive"):
         if key in old:
@@ -116,20 +119,27 @@ class Settings:
             for _, name in await self.hass.async_add_executor_job(socket.if_nameindex)
             if name != "lo"
         ]
+        router = asus.discovered(self.hass)
         errors = {}
         if user_input is not None:
-            values = unpack(names, old, user_input)
+            values = unpack(names, old, user_input, router)
             cfg = {**values, "name": values["name"].strip()}
-            if cfg["backend"] == "auto" or (cfg["backend"] == "librespeed" and cfg.get("server", "").strip()):
+            is_router = cfg["backend"] == asus.BACKEND
+            if is_router:
+                if not cfg.get("server") and old.get("server"):
+                    cfg["server"] = old["server"]
+                if not router and old.get("backend") != asus.BACKEND:
+                    errors["backend"] = "asus_unavailable"
+            elif cfg["backend"] == "auto" or (cfg["backend"] == "librespeed" and cfg.get("server", "").strip()):
                 try:
                     cfg["server"] = backend_url(cfg.get("server", ""))
                 except ValueError:
                     errors["server"] = "invalid_server"
             else:
                 cfg.pop("server", None)
-            if 0 < cfg["limit"] < 4:
+            if not is_router and 0 < cfg["limit"] < 4:
                 errors["limit"] = "invalid_limit"
-            if not cfg["name"] or cfg["interface"] not in names:
+            if not cfg["name"] or (not is_router and cfg["interface"] not in names):
                 errors["base"] = "invalid"
             try:
                 cfg["ping_host"] = ipv4(cfg["ping_host"])
@@ -144,6 +154,8 @@ class Settings:
                     cfg[key] = exit_target(raw) if key == "expected_ip" else ipv4(raw)
                 except ValueError:
                     errors[key] = "invalid"
+            if is_router and any(cfg.get(k) for k in PATH_KEYS):
+                errors["backend"] = "asus_path"
             if cfg.get("gateway") and not cfg.get("expected_ip"):
                 errors["expected_ip"] = "required_ip"
             if bool(cfg.get("guard")) != bool(cfg.get("required_state", "").strip()):
@@ -155,6 +167,8 @@ class Settings:
             ):
                 errors["base"] = "duplicate"
             if not errors:
+                if is_router:
+                    return self.finish(cfg)
                 if not cfg["asn"]:
                     try:
                         asn, org = await detect(cfg["interface"], **{
@@ -171,7 +185,7 @@ class Settings:
                 else:
                     return self.finish(cfg)
         return self.async_show_form(
-            step_id=step, data_schema=menu(names, values, errors), errors=errors
+            step_id=step, data_schema=menu(names, values, errors, router), errors=errors
         )
 
     async def async_step_confirm(self, user_input=None):

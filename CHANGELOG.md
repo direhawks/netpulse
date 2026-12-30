@@ -1,3 +1,9 @@
+## NetPulse 2.4.0
+
+- Add optional Asus Speed Test using the router's Home Assistant button and four sensors, detected automatically.
+- Wait up to three minutes for a newer router result and fresh valid readings; retain the previous result on failure or timeout.
+- Preserve existing sensor IDs, dashboard configuration, history, schedules and other test methods. Reuse WAN guards; do not claim ASN/VPN verification or invent unsupported ASUS metrics.
+
 ## NetPulse 2.3.0
 
 - Run the official LibreSpeed CLI 1.0.15 for all uncapped LibreSpeed measurements on Linux ARM64 and x86-64. The first test requires GitHub release access.

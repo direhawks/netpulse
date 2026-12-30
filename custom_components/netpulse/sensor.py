@@ -88,6 +88,8 @@ class Reading(NetEntity, SensorEntity):
     def extra_state_attributes(self):
         d = self.coordinator.data
         if self.key.endswith("_streams"):
+            if (d.get("result") or {}).get("method") == "asus":
+                return {"mode": "router", "phase": "asus"}
             if (d.get("result") or {}).get("method") == "cloudflare_p90":
                 return {"mode": "sequential", "phase": "cloudflare", "next_streams": 1}
             return {"mode": "auto", "phase": "librespeed", "next_streams": librespeed.LANES}

@@ -34,6 +34,8 @@ def blocked(limits, backend, now):
     for service, until in list(limits.items()):
         if datetime.fromisoformat(until) <= now:
             del limits[service]
+    if backend == "asus":
+        return None
     if "ipinfo" in limits:
         return "ipinfo"
     if backend == "auto":
