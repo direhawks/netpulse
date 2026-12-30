@@ -20,7 +20,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 
-from . import asus, cli, librespeed, quota, starlink
+from . import asus, cli, iperf, librespeed, quota, starlink
 from .engine import WrongProvider, measure
 from .routing import WrongPath, path_identity
 
@@ -60,7 +60,7 @@ def failure_reason(exc):
     """Never expose arbitrary exception text, URLs, headers or credentials."""
     if isinstance(exc, RuntimeError) and str(exc) == "ASUS speed test unavailable":
         return str(exc)
-    if isinstance(exc, starlink.StarlinkError):
+    if isinstance(exc, (starlink.StarlinkError, iperf.IperfError)):
         return str(exc)
     if isinstance(exc, cli.CLIError):
         return str(exc)
@@ -310,6 +310,8 @@ class Runner(DataUpdateCoordinator):
                     )
                 if diagnostic["backend"] == asus.BACKEND:
                     result = await asus.measure(self.hass, self.cfg, self.guard, diagnostic)
+                elif diagnostic["backend"] == iperf.BACKEND:
+                    result = await iperf.measure(self.hass, self.cfg, self.guard, diagnostic)
                 elif diagnostic["backend"] == starlink.BACKEND:
                     result = await starlink.measure(self.hass, self.cfg, diagnostic)
                     self.starlink_seen = result["router_test_id"]

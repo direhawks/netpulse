@@ -38,6 +38,43 @@ For a separate site-to-site VPN, the remote router's private LAN address may be 
 
 Gateway checks are read-only and use the host route to resolved destinations; public-IP checks sample the exit at key points, not continuously. For strict prevention of any traffic using the wrong WAN during a transient outage, configure a fail-closed routing/firewall policy (VPN kill switch) on the host/router. DNS still uses the system resolver. No global routes are changed, and existing entries need no configuration changes.
 
+## iPerf3 Speed Test
+
+This measures bandwidth **to the private endpoint**, not the remote site's Internet speed. It is suitable for a router reached through an existing WireGuard tunnel. The router must already provide `/usr/bin/iperf3`, `timeout` and an SSH server accepting a public key. Home Assistant OS/Container's Core base image includes `iperf3` and `ssh`; a custom installation must provide both in Core. The Terminal add-on is a separate environment.
+
+Use your existing VPN entry and retain its existing schedule and guard. Under **Measurement** choose **iPerf3 Speed Test**; under **Private iPerf3 test** enter the router's RFC 1918 IPv4 address. The existing private route is used (not the old Internet interface/source/exit checks); the source and next hop are checked before/after each phase, and the iPerf3 socket is bound to the selected source and interface. The old settings remain untouched for switching back. Private WAN tests do not use IPinfo or a public server. Do not expose TCP 5201 or SSH to the Internet. A test may use several hundred MB per direction; the legacy Internet data-cap setting does not apply.
+
+### SSH configuration (one time)
+
+Use a dedicated Ed25519 key, not your personal key or the router's password. The following examples use **10.0.0.1** as a fictional private router address. Replace it with your actual address in every command. Run this in the Home Assistant Terminal add-on (shared configuration directory):
+
+```sh
+umask 077
+dir=/config/.netpulse/iperf3/10.0.0.1
+mkdir -p "$dir"
+chmod 700 "$dir"
+ssh-keygen -t ed25519 -N '' -f "$dir/id_ed25519" -C netpulse-iperf3
+cat "$dir/id_ed25519.pub"
+```
+
+Never overwrite an existing key inadvertently or share the private file. Enable console SSH only on the private network if needed. From the trusted router Debug Console, obtain the **public** SSH host key (for OpenSSH, usually `cat /etc/ssh/ssh_host_ed25519_key.pub`). Verify it directly on the router, not using an unverified network scan. Place the router's public host key in `$dir/known_hosts` in the following OpenSSH format (one line, replacing the placeholder with the complete key type and public key, omitting the comment):
+
+```text
+10.0.0.1 ssh-ed25519 REPLACE_WITH_VERIFIED_ROUTER_PUBLIC_HOST_KEY
+```
+
+Set `chmod 600 "$dir/known_hosts"`. NetPulse will never accept a changed or unknown host key. A router firmware update may rotate the host key; verify the new key in the trusted console before replacing the pin.
+
+On an OpenSSH router, authorize the *dedicated public key* in root's `~/.ssh/authorized_keys` without overwriting existing entries. Use a command-restricted key, so the unattended client cannot access a general shell or forward ports. The following is one line; substitute the actual IP and public key from the Home Assistant Terminal. For OpenSSH, `restrict` disables forwarding, PTY and user rc. The allowlist admits only two fixed commands. If your router uses a different SSH implementation or does not preserve key configuration across updates, use its supported key setup and verify restrictions before relying on automation. Do not fall back to accepting unknown host keys, unrestricted remote passwords or public port forwarding.
+
+```text
+restrict,command="case \"$SSH_ORIGINAL_COMMAND\" in 'timeout -k 2 5 /usr/bin/iperf3 --version'|'timeout -k 2 40 /usr/bin/iperf3 -s -B 10.0.0.1 -p 5201 -1 --forceflush') exec /bin/sh -c \"$SSH_ORIGINAL_COMMAND\";; *) exit 126;; esac" ssh-ed25519 REPLACE_WITH_NETPULSE_PUBLIC_KEY netpulse-iperf3
+```
+
+Ensure authorized_keys permissions follow the router's SSH policy (typically directory 700, file 600). Verify the key and private route by saving the NetPulse configuration; this exercises an actual key-authenticated, host-key-pinned SSH version check and the local binaries without starting a speed test. For a manually verified configuration, press **Run test**. No SSH password is stored in NetPulse. Credentials are only read from the private Home Assistant configuration directory and are never included in the repository or sensor attributes.
+
+A test launches two separate one-shot server processes with a remote watchdog, one for upload and one for download. It waits for the server's own listening message rather than opening a readiness connection (which could consume a one-shot server), then uses the actual receiver throughput from iPerf3 JSON. Failed or incomplete transfers retain the last successful measurement; the server exits or is killed by the remote watchdog. A router running iPerf3 itself may be CPU-limited. Ping/jitter/loss are ICMP measurements to the private target, while TCP retransmissions are separately recorded, not packet-loss percentages. An existing externally started iPerf3 server on port 5201 must be stopped before automatic tests.
+
 ## HomePulse
 
 [DUO example](../examples/homepulse.json) uses placeholder entity IDs. Pick the actual sensors under each device. Keep your existing primary status, icons and colors. Enable show_secondary and show_secondary2 on the group. Add these fields to each button, replacing the IDs.

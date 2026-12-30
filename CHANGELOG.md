@@ -1,3 +1,10 @@
+## NetPulse 2.6.0
+
+- Add iPerf3 Speed Test for direct private VPN/LAN throughput using an on-demand SSH-controlled server, ten seconds and four TCP streams each way.
+- Pin the SSH host key, require key-only authentication, verify the existing private route and both binaries on configuration, and bound test/server lifetimes. No changes to VPN, routing or firewall.
+- Preserve sensor IDs, dashboard, history, schedule and previous measurement methods. Record receiver throughput, ICMP latency, data and TCP retransmissions; retain the last successful measurement on failures.
+- Test real SSH public-key authentication/host-key rejection and bidirectional iPerf3, alongside Home Assistant and dashboard regressions.
+
 ## NetPulse 2.5.0
 
 - Add Starlink Speed Test through the local router gRPC API. Validate the existing route without modifying it.

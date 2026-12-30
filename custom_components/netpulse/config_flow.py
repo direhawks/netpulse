@@ -10,7 +10,7 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector as sel
 from yarl import URL
 
-from . import DOMAIN, asus, starlink
+from . import DOMAIN, asus, iperf, starlink
 from .engine import detect
 from .routing import PATH_KEYS, WrongPath, exit_target, ipv4
 
@@ -38,7 +38,7 @@ def form(names, values, router=False):
             k, description={"suggested_value": values[k]} if values.get(k) else {}
         )
 
-    backends = ["librespeed", "cloudflare", "auto", starlink.BACKEND]
+    backends = ["librespeed", "cloudflare", "auto", starlink.BACKEND, iperf.BACKEND]
     if router or values.get("backend") == asus.BACKEND:
         backends.append(asus.BACKEND)
     return vol.Schema(
@@ -57,6 +57,7 @@ def form(names, values, router=False):
                 {"translation_key": "backend", "options": backends}
             ),
             opt("server"): str,
+            opt("iperf_host"): str,
             req("limit", 64 if values else 0): vol.All(vol.Coerce(int), vol.Range(min=0, max=10000)),
             req("ping_host", "1.1.1.1"): str,
             opt("source_ip"): str,
@@ -75,6 +76,7 @@ GROUPS = {
     "schedule": ("start", "hours", "guard", "required_state", "notify"),
     "network": ("asn", "ping_host", "source_ip", "gateway", "expected_ip"),
     "measurement": ("backend", "server", "limit"),
+    "private_test": ("iperf_host",),
 }
 
 
@@ -123,7 +125,8 @@ class Settings:
             cfg = {**values, "name": values["name"].strip()}
             is_router = cfg["backend"] == asus.BACKEND
             is_starlink = cfg["backend"] == starlink.BACKEND
-            if is_starlink:
+            is_iperf = cfg["backend"] == iperf.BACKEND
+            if is_iperf or is_starlink:
                 if not cfg.get("server") and old.get("server"):
                     cfg["server"] = old["server"]
             elif is_router:
@@ -138,7 +141,7 @@ class Settings:
                     errors["server"] = "invalid_server"
             else:
                 cfg.pop("server", None)
-            if not (is_router or is_starlink) and 0 < cfg["limit"] < 4:
+            if not (is_router or is_starlink or is_iperf) and 0 < cfg["limit"] < 4:
                 errors["limit"] = "invalid_limit"
             if not cfg["name"] or (not is_router and cfg["interface"] not in names):
                 errors["base"] = "invalid"
@@ -167,7 +170,24 @@ class Settings:
                 for e in self.hass.config_entries.async_entries(DOMAIN)
             ):
                 errors["base"] = "duplicate"
+            if is_iperf:
+                try:
+                    cfg["iperf_host"] = iperf.host(cfg.get("iperf_host", ""))
+                except ValueError:
+                    errors["iperf_host"] = "iperf_host"
+            elif not cfg.get("iperf_host"):
+                cfg.pop("iperf_host", None)
             if not errors:
+                if is_iperf:
+                    try:
+                        await iperf.validate(self.hass, cfg)
+                    except (WrongPath, iperf.IperfError, TimeoutError):
+                        errors["iperf_host"] = "iperf_unavailable"
+                    else:
+                        return self.finish(cfg)
+                    return self.async_show_form(
+                        step_id=step, data_schema=menu(names, cfg, errors, router), errors=errors
+                    )
                 if is_starlink:
                     if any(e.entry_id != getattr(entry, "entry_id", None)
                            and e.options.get("backend") == starlink.BACKEND
