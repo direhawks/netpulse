@@ -1,4 +1,4 @@
-homeassistant==2025.12.5
+homeassistant==2026.12.4
 grpcio>=1.60,<2
 protobuf>=4.25,<8
-asyncssh==2.22.0
+asyncssh==2.26.0
