@@ -12,5 +12,4 @@ updates:
     directory: "/tests"
     schedule:
       interval: "monthly"
-    # Preserve the reviewed HA compatibility baseline. Security updates use a separate limit.
-    open-pull-requests-limit: 0
+    open-pull-requests-limit: 3

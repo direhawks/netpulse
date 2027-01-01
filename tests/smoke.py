@@ -12,6 +12,7 @@ from homeassistant.helpers import (
     area_registry,
     device_registry,
     entity_registry,
+    frame,
     issue_registry,
 )
 
@@ -21,10 +22,12 @@ async def main():
     with tempfile.TemporaryDirectory() as tmp:
         os.symlink(os.path.abspath("custom_components"), tmp + "/custom_components")
         hass = HomeAssistant(tmp)
+        frame.async_setup(hass)
         hass.config.skip_pip = True
         loader.async_setup(hass)
         hass.config_entries = config_entries.ConfigEntries(hass, {})
         await hass.config_entries.async_initialize()
+        device_registry.async_setup(hass)
         await asyncio.gather(
             *(
                 m.async_load(hass)
